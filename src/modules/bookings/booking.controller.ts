@@ -21,6 +21,39 @@ export async function createBookingController(
   res: Response,
   next: NextFunction
 ) {
+/*
+  #swagger.tags = ['Bookings']
+  #swagger.summary = 'Create a trip booking'
+  #swagger.description = 'Creates a booking for the authenticated passenger on a scheduled trip.'
+  #swagger.requestBody = {
+    required: true,
+    content: {
+      "application/json": {
+        schema: {
+          type: "object",
+          required: ["tripId"],
+          properties: {
+            tripId: {
+              type: "string",
+              format: "uuid",
+              example: "550e8400-e29b-41d4-a716-446655440000"
+            },
+            seats: {
+  type: "integer",
+  minimum: 1,
+  maximum: 10,
+  default: 1,
+  example: 2
+}
+          }
+        }
+      }
+    }
+  }
+  #swagger.responses[201] = {
+    description: 'Booking created successfully'
+  }
+*/
   try {
     const input = createBookingSchema.parse(req.body);
     const authenticatedReq = req as AuthenticatedRequest;
@@ -53,6 +86,30 @@ export async function getBookingsController(
   res: Response,
   next: NextFunction
 ) {
+/*
+  #swagger.tags = ['Bookings']
+  #swagger.summary = 'List bookings'
+  #swagger.description = 'Returns bookings accessible to the authenticated user, with pagination and optional status filtering.'
+  #swagger.parameters['page'] = {
+    in: 'query',
+    type: 'integer',
+    description: 'Page number (minimum: 1, default: 1)'
+  }
+  #swagger.parameters['limit'] = {
+    in: 'query',
+    type: 'integer',
+    description: 'Records per page (1–100, default: 10)'
+  }
+  #swagger.parameters['status'] = {
+    in: 'query',
+    type: 'string',
+    enum: ['PENDING', 'CONFIRMED', 'CANCELLED'],
+    description: 'Filter bookings by status'
+  }
+  #swagger.responses[200] = {
+    description: 'Bookings retrieved successfully'
+  }
+*/
   try {
     const query = listBookingsSchema.parse(req.query);
     const authenticatedReq = req as AuthenticatedRequest;
@@ -82,6 +139,21 @@ export async function cancelBookingController(
   res: Response,
   next: NextFunction
 ) {
+/*
+  #swagger.tags = ['Bookings']
+  #swagger.summary = 'Cancel a booking'
+  #swagger.description = 'Cancels an active booking accessible to the authenticated user.'
+  #swagger.parameters['id'] = {
+    in: 'path',
+    required: true,
+    type: 'string',
+    format: 'uuid',
+    description: 'Booking ID'
+  }
+  #swagger.responses[200] = {
+    description: 'Booking cancelled successfully'
+  }
+*/
   try {
     const { id } = bookingIdSchema.parse(req.params);
     const authenticatedReq = req as AuthenticatedRequest;

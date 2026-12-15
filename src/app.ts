@@ -1,3 +1,5 @@
+import swaggerUi from "swagger-ui-express";
+import swaggerDocument from "./swagger-output.json";
 import { requestIdMiddleware } from "./middleware/request-id.middleware";
 import { requestLoggerMiddleware } from "./middleware/request-logger.middleware";
 import express from "express";
@@ -32,6 +34,8 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/vehicles", vehicleRoutes);
 app.use("/api/v1/bookings", bookingRoutes);
+
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
 app.use(notFoundMiddleware);
 app.use(errorMiddleware);
