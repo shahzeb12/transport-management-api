@@ -1,0 +1,19 @@
+model Driver {
+  id            String    @id @default(uuid())
+  companyId     String
+  userId        String?   @unique
+  licenseNo     String
+  licenseType   String?
+  licenseExpiry DateTime?
+  isAvailable   Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  trips   Trip[]
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, licenseNo])
+  @@index([companyId])
+  @@map("drivers")
+}

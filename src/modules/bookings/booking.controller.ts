@@ -1,0 +1,108 @@
+
+import { Request, Response, NextFunction } from "express";
+
+import {
+  createBookingSchema,
+  listBookingsSchema,
+  bookingIdSchema,
+} from "./booking.validation";
+
+import {
+  createBooking,
+  getBookings,
+  cancelBooking,
+} from "./booking.service";
+
+import { AuthenticatedRequest } from "../../middleware/auth.middleware";
+import { successResponse } from "../../utils/api-response";
+
+export async function createBookingController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const input = createBookingSchema.parse(req.body);
+    const authenticatedReq = req as AuthenticatedRequest;
+
+    if (!authenticatedReq.user) {
+      throw new Error("Authenticated user context is missing");
+    }
+
+    const booking = await createBooking(
+      authenticatedReq.user.userId,
+      authenticatedReq.user.companyId,
+      input
+    );
+
+    return successResponse(
+      res,
+      {
+        message: "Booking created successfully",
+        data: booking,
+      },
+      201
+    );
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function getBookingsController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const query = listBookingsSchema.parse(req.query);
+    const authenticatedReq = req as AuthenticatedRequest;
+
+    if (!authenticatedReq.user) {
+      throw new Error("Authenticated user context is missing");
+    }
+
+    const result = await getBookings(
+      authenticatedReq.user.userId,
+      authenticatedReq.user.companyId,
+      authenticatedReq.user.role,
+      query
+    );
+
+    return successResponse(res, {
+      message: "Bookings retrieved successfully",
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function cancelBookingController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const { id } = bookingIdSchema.parse(req.params);
+    const authenticatedReq = req as AuthenticatedRequest;
+
+    if (!authenticatedReq.user) {
+      throw new Error("Authenticated user context is missing");
+    }
+
+    const booking = await cancelBooking(
+      id,
+      authenticatedReq.user.userId,
+      authenticatedReq.user.companyId,
+      authenticatedReq.user.role
+    );
+
+    return successResponse(res, {
+      message: "Booking cancelled successfully",
+      data: booking,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+

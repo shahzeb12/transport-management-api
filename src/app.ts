@@ -1,0 +1,39 @@
+import { requestIdMiddleware } from "./middleware/request-id.middleware";
+import { requestLoggerMiddleware } from "./middleware/request-logger.middleware";
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import { errorMiddleware } from "./middleware/error.middleware";
+import { notFoundMiddleware } from "./middleware/not-found.middleware";
+import userRoutes from "./modules/users/user.routes";
+import authRoutes from "./modules/auth/auth.routes";
+import vehicleRoutes from "./modules/vehicles/vehicle.routes";
+import bookingRoutes from "./modules/bookings/booking.routes";
+
+const app = express();
+
+app.use(requestIdMiddleware);
+app.use(requestLoggerMiddleware);
+app.use(helmet());
+app.use(cors());
+app.use(express.json({ limit: "1mb" }));
+
+
+
+app.get("/health", (_req, res) => {
+  res.status(200).json({
+    status: "OK",
+    message: "Transport Management API is running",
+  });
+});
+
+
+app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/users", userRoutes);
+app.use("/api/v1/vehicles", vehicleRoutes);
+app.use("/api/v1/bookings", bookingRoutes);
+
+app.use(notFoundMiddleware);
+app.use(errorMiddleware);
+
+export default app;

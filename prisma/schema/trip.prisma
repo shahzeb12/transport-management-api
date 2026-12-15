@@ -1,0 +1,23 @@
+model Trip {
+  id          String     @id @default(uuid())
+  companyId   String
+  driverId    String
+  vehicleId   String
+  origin      String
+  destination String
+  departureAt DateTime
+  arrivalAt   DateTime?
+  status      TripStatus @default(SCHEDULED)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  bookings Booking[]
+  company  Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  driver   Driver  @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  vehicle  Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, departureAt])
+  @@index([driverId, departureAt])
+  @@index([vehicleId, departureAt])
+  @@map("trips")
+}
