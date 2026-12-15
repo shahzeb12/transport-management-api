@@ -11,6 +11,7 @@ import userRoutes from "./modules/users/user.routes";
 import authRoutes from "./modules/auth/auth.routes";
 import vehicleRoutes from "./modules/vehicles/vehicle.routes";
 import bookingRoutes from "./modules/bookings/booking.routes";
+import driverRoutes from "./modules/drivers/driver.routes";
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/vehicles", vehicleRoutes);
 app.use("/api/v1/bookings", bookingRoutes);
+app.use("/api/v1/drivers", driverRoutes);
 
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 

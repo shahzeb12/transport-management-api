@@ -23,6 +23,10 @@
     {
       "name": "Bookings",
       "description": "Trip booking management"
+    },
+    {
+      "name": "Drivers",
+      "description": "Company driver management"
     }
   ],
   "paths": {
@@ -935,6 +939,76 @@
           "PASSENGER",
           "COMPANY_ADMIN",
           "DISPATCHER"
+        ]
+      }
+    },
+    "/api/v1/drivers/": {
+      "get": {
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-required-roles": [
+          "COMPANY_ADMIN",
+          "DISPATCHER"
+        ]
+      },
+      "post": {
+        "description": "",
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "x-required-roles": [
+          "COMPANY_ADMIN"
+        ]
+      }
+    },
+    "/api/v1/drivers/{id}": {
+      "get": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-required-roles": [
+          "COMPANY_ADMIN",
+          "DISPATCHER"
+        ]
+      },
+      "patch": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-required-roles": [
+          "COMPANY_ADMIN"
         ]
       }
     }

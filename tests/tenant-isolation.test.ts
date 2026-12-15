@@ -6,6 +6,7 @@ import {
   createVehicleSchema,
   getVehiclesQuerySchema,
 } from "../src/modules/vehicles/vehicle.validation";
+import { buildDriversWhere } from "../src/modules/drivers/driver.service";
 
 describe("Tenant isolation", () => {
   const alphaAdmin = {
@@ -100,6 +101,50 @@ describe("Tenant isolation", () => {
       isActive: false,
     });
   });
+  
+  describe("Driver tenant isolation", () => {
+  test("Alpha admin can only query Alpha drivers", () => {
+    const where = buildDriversWhere("company-alpha", {});
+
+    expect(where).toEqual({
+      companyId: "company-alpha",
+    });
+  });
+
+  test("Beta admin can only query Beta drivers", () => {
+    const where = buildDriversWhere("company-beta", {});
+
+    expect(where).toEqual({
+      companyId: "company-beta",
+    });
+  });
+
+  test("Driver search does not remove tenant restrictions", () => { 
+    const where = buildDriversWhere("company-alpha", {
+      search: "commercial",
+    });
+
+    expect(where).toEqual({
+      companyId: "company-alpha", 
+      OR: [
+        { licenseNo: { contains: "commercial", mode: "insensitive" } },
+        { licenseType: { contains: "commercial", mode: "insensitive" } },
+      ],
+    });
+  });
+
+  test("Availability filter preserves tenant restrictions", () => {
+    const where = buildDriversWhere("company-alpha", {
+      isAvailable: false,
+    });
+
+    expect(where).toEqual({
+      companyId: "company-alpha",
+      isAvailable: false,
+    });
+  });
+});
+
   describe("Booking seat availability", () => {
   test("calculates available seats correctly", () => {
     expect(calculateAvailableSeats(30, 10)).toBe(20);
