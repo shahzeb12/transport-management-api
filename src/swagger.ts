@@ -1,4 +1,5 @@
 
+import { readFile, writeFile } from "node:fs/promises";
 import swaggerAutogen from "swagger-autogen";
 
 const doc = {
@@ -51,7 +52,36 @@ async function generateSwagger() {
       endpointsFiles,
       doc,
     );
+        const spec = JSON.parse(await readFile(outputFile, "utf8"));
 
+    const roleRequirements = {
+      "/api/v1/users/": {
+        get: ["SUPER_ADMIN", "COMPANY_ADMIN"],
+      },
+      "/api/v1/vehicles/": {
+        get: ["COMPANY_ADMIN", "DISPATCHER"],
+        post: ["COMPANY_ADMIN", "DISPATCHER"],
+      },
+      "/api/v1/bookings/": {
+        post: ["PASSENGER"],
+        get: ["PASSENGER", "COMPANY_ADMIN", "DISPATCHER"],
+      },
+      "/api/v1/bookings/{id}/cancel": {
+        patch: ["PASSENGER", "COMPANY_ADMIN", "DISPATCHER"],
+      },
+    };
+
+    for (const [path, methods] of Object.entries(roleRequirements)) {
+      for (const [method, roles] of Object.entries(methods)) {
+        const operation = spec.paths?.[path]?.[method];
+
+        if (operation) {
+          operation["x-required-roles"] = roles;
+        }
+      }
+    }
+
+    await writeFile(outputFile, `${JSON.stringify(spec, null, 2)}\n`);
     console.log("Swagger documentation generated successfully.");
   } catch (error) {
     console.error("Failed to generate Swagger documentation:", error);

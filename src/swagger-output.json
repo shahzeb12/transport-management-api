@@ -698,7 +698,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "SUPER_ADMIN",
+          "COMPANY_ADMIN"
+        ]
       }
     },
     "/api/v1/vehicles/": {
@@ -746,7 +750,11 @@
           "200": {
             "description": "Vehicles retrieved successfully"
           }
-        }
+        },
+        "x-required-roles": [
+          "COMPANY_ADMIN",
+          "DISPATCHER"
+        ]
       },
       "post": {
         "tags": [
@@ -800,7 +808,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "COMPANY_ADMIN",
+          "DISPATCHER"
+        ]
       }
     },
     "/api/v1/bookings/": {
@@ -841,7 +853,10 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "PASSENGER"
+        ]
       },
       "get": {
         "tags": [
@@ -884,7 +899,12 @@
           "200": {
             "description": "Bookings retrieved successfully"
           }
-        }
+        },
+        "x-required-roles": [
+          "PASSENGER",
+          "COMPANY_ADMIN",
+          "DISPATCHER"
+        ]
       }
     },
     "/api/v1/bookings/{id}/cancel": {
@@ -910,7 +930,12 @@
           "200": {
             "description": "Booking cancelled successfully"
           }
-        }
+        },
+        "x-required-roles": [
+          "PASSENGER",
+          "COMPANY_ADMIN",
+          "DISPATCHER"
+        ]
       }
     }
   },
