@@ -61,9 +61,14 @@ async function generateSwagger() {
         get: ["SUPER_ADMIN", "COMPANY_ADMIN"],
       },
       "/api/v1/vehicles/": {
-        get: ["COMPANY_ADMIN", "DISPATCHER"],
-        post: ["COMPANY_ADMIN", "DISPATCHER"],
-      },
+  get: ["COMPANY_ADMIN", "DISPATCHER"],
+  post: ["COMPANY_ADMIN", "DISPATCHER"],
+},
+
+"/api/v1/vehicles/{id}": {
+  get: ["COMPANY_ADMIN", "DISPATCHER"],
+  patch: ["COMPANY_ADMIN", "DISPATCHER"],
+},
       "/api/v1/bookings/": {
         post: ["PASSENGER"],
         get: ["PASSENGER", "COMPANY_ADMIN", "DISPATCHER"],

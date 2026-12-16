@@ -1,7 +1,15 @@
 import { Request, Response, NextFunction } from "express";
-import { getVehiclesQuerySchema, createVehicleSchema } from 
-"./vehicle.validation";
-import { getVehicles, createVehicle } from "./vehicle.service";
+import {
+  getVehiclesQuerySchema,
+  createVehicleSchema,
+  updateVehicleSchema,
+} from "./vehicle.validation";
+import {
+  getVehicles,
+  createVehicle,
+  updateVehicle,
+  getVehicleById,
+} from "./vehicle.service";
 import { AuthenticatedRequest } from "../../middleware/auth.middleware";
 import { successResponse } from "../../utils/api-response";
 
@@ -113,6 +121,94 @@ export async function getVehiclesController(
     return successResponse(res, {
       message: "Vehicles retrieved successfully",
       data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function updateVehicleController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  /*
+    #swagger.tags = ['Vehicles']
+    #swagger.summary = 'Update a vehicle'
+    #swagger.description = 'Updates a vehicle belonging to the authenticated user’s company.'
+    #swagger.parameters['id'] = {
+      in: 'path',
+      required: true,
+      type: 'string',
+      format: 'uuid'
+    }
+    #swagger.responses[200] = {
+      description: 'Vehicle updated successfully'
+    }
+  */
+
+  try {
+    const input = updateVehicleSchema.parse(req.body);
+    const authenticatedReq = req as AuthenticatedRequest;
+
+    if (!authenticatedReq.user) {
+      throw new Error("Authenticated user context is missing");
+    }
+
+    const vehicle = await updateVehicle(
+      req.params.id as string,
+      input,
+      {
+        companyId: authenticatedReq.user.companyId,
+      }
+    );
+
+    return successResponse(res, {
+      message: "Vehicle updated successfully",
+      data: vehicle,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function getVehicleByIdController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  /*
+    #swagger.tags = ['Vehicles']
+    #swagger.summary = 'Get vehicle details'
+    #swagger.description = 'Returns a vehicle and its recent trips for the authenticated company.'
+    #swagger.parameters['id'] = {
+      in: 'path',
+      required: true,
+      type: 'string',
+      format: 'uuid'
+    }
+    #swagger.responses[200] = {
+      description: 'Vehicle retrieved successfully'
+    }
+  */
+
+  try {
+    const authenticatedReq = req as AuthenticatedRequest;
+
+    if (!authenticatedReq.user) {
+      throw new Error("Authenticated user context is missing");
+    }
+
+    const vehicle = await getVehicleById(
+      req.params.id as string,
+      {
+        companyId: authenticatedReq.user.companyId,
+      }
+    );
+
+    return successResponse(res, {
+      message: "Vehicle retrieved successfully",
+      data: vehicle,
     });
   } catch (error) {
     return next(error);

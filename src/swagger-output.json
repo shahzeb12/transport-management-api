@@ -823,6 +823,62 @@
         ]
       }
     },
+    "/api/v1/vehicles/{id}": {
+      "get": {
+        "tags": [
+          "Vehicles"
+        ],
+        "summary": "Get vehicle details",
+        "description": "Returns a vehicle and its recent trips for the authenticated company.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "format": "uuid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle retrieved successfully"
+          }
+        },
+        "x-required-roles": [
+          "COMPANY_ADMIN",
+          "DISPATCHER"
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Vehicles"
+        ],
+        "summary": "Update a vehicle",
+        "description": "Updates a vehicle belonging to the authenticated user’s company.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "format": "uuid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle updated successfully"
+          }
+        },
+        "x-required-roles": [
+          "COMPANY_ADMIN",
+          "DISPATCHER"
+        ]
+      }
+    },
     "/api/v1/bookings/": {
       "post": {
         "tags": [

@@ -1,7 +1,11 @@
 import { prisma } from "../../config/database";
+import type { PrismaClient } from "../../../generated/prisma/client";
 import { ApiError } from "../../utils/api-error";
-import type { CreateVehicleInput, GetVehiclesQuery } from 
-"./vehicle.validation";
+import type {
+  CreateVehicleInput,
+  GetVehiclesQuery,
+  UpdateVehicleInput,
+} from "./vehicle.validation";
 
 export function buildVehiclesWhere(
   companyId: string,
@@ -43,7 +47,8 @@ export async function getVehicles(
   query: GetVehiclesQuery,
   currentUser: {
     companyId: string | null;
-  }
+  },
+  db: PrismaClient = prisma
 ) {
   if (!currentUser.companyId) {
     throw new ApiError(403, "You are not assigned to a company");
@@ -54,13 +59,13 @@ export async function getVehicles(
   const where = buildVehiclesWhere(currentUser.companyId, query);
 
   const [vehicles, total] = await Promise.all([
-    prisma.vehicle.findMany({
+    db.vehicle.findMany({
       where,
       skip: (page - 1) * limit,
       take: limit,
       orderBy: { createdAt: "desc" },
     }),
-    prisma.vehicle.count({ where }),
+    db.vehicle.count({ where }),
   ]);
 
   return {
@@ -78,13 +83,14 @@ export async function createVehicle(
   input: CreateVehicleInput,
   currentUser: {
     companyId: string | null;
-  }
+  },
+  db: PrismaClient = prisma
 ) {
   if (!currentUser.companyId) {
     throw new ApiError(403, "You are not assigned to a company");
   }
 
-  const existingVehicle = await prisma.vehicle.findUnique({
+  const existingVehicle = await db.vehicle.findUnique({
     where: {
       companyId_registrationNo: {
         companyId: currentUser.companyId,
@@ -100,10 +106,104 @@ export async function createVehicle(
     );
   }
 
-  return prisma.vehicle.create({
+  return db.vehicle.create({
     data: {
       ...input,
       companyId: currentUser.companyId,
     },
   });
+}
+
+export async function updateVehicle(
+  vehicleId: string,
+  input: UpdateVehicleInput,
+  currentUser: {
+    companyId: string | null;
+  },
+  db: PrismaClient = prisma
+) {
+  if (!currentUser.companyId) {
+    throw new ApiError(403, "You are not assigned to a company");
+  }
+
+  const existingVehicle = await db.vehicle.findFirst({
+    where: {
+      id: vehicleId,
+      companyId: currentUser.companyId,
+    },
+  });
+
+  if (!existingVehicle) {
+    throw new ApiError(404, "Vehicle not found");
+  }
+
+  if (
+    input.registrationNo &&
+    input.registrationNo !== existingVehicle.registrationNo
+  ) {
+    const duplicateVehicle = await db.vehicle.findFirst({
+      where: {
+        companyId: currentUser.companyId,
+        registrationNo: input.registrationNo,
+        NOT: {
+          id: vehicleId,
+        },
+      },
+    });
+
+    if (duplicateVehicle) {
+      throw new ApiError(
+        409,
+        "A vehicle with this registration number already exists"
+      );
+    }
+  }
+
+  return db.vehicle.update({
+    where: {
+      id: vehicleId,
+    },
+    data: input,
+  });
+}
+
+export async function getVehicleById(
+  vehicleId: string,
+  currentUser: {
+    companyId: string | null;
+  },
+  db: PrismaClient = prisma
+) {
+  if (!currentUser.companyId) {
+    throw new ApiError(403, "You are not assigned to a company");
+  }
+
+  const vehicle = await db.vehicle.findFirst({
+    where: {
+      id: vehicleId,
+      companyId: currentUser.companyId,
+    },
+    include: {
+      trips: {
+        select: {
+          id: true,
+          origin: true,
+          destination: true,
+          departureAt: true,
+          arrivalAt: true,
+          status: true,
+        },
+        orderBy: {
+          departureAt: "desc",
+        },
+        take: 10,
+      },
+    },
+  });
+
+  if (!vehicle) {
+    throw new ApiError(404, "Vehicle not found");
+  }
+
+  return vehicle;
 }

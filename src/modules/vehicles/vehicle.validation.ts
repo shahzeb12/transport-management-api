@@ -22,3 +22,24 @@ export const getVehiclesQuerySchema = z.object({
 
 export type GetVehiclesQuery = z.infer<typeof getVehiclesQuerySchema>;
 
+export const updateVehicleSchema = z
+  .object({
+    registrationNo: z.string().trim().min(1).max(50).optional(),
+    make: z.string().trim().max(100).nullable().optional(),
+    model: z.string().trim().max(100).nullable().optional(),
+    year: z
+      .number()
+      .int()
+      .min(1900)
+      .max(new Date().getFullYear() + 1)
+      .nullable()
+      .optional(),
+    capacity: z.number().int().positive().optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one field must be provided",
+  });
+
+export type UpdateVehicleInput = z.infer<typeof updateVehicleSchema>;
+
