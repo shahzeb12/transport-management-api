@@ -14,7 +14,7 @@ The platform provides company-scoped management of users, drivers, vehicles, tri
 - **Schedule conflict prevention:** Prevent overlapping trips for the same driver or vehicle.
 - **Booking management:** Passenger bookings with seat-capacity validation.
 - **Concurrency protection:** PostgreSQL transactions and row-level locking to protect booking capacity and trip scheduling.
-- **Redis-backed rate limiting: Uses Redis to store rate-limit data for login and registration endpoints.
+- **Redis-backed rate limiting:** Uses Redis to store rate-limit data for login and registration endpoints.
 - **API security:** Request validation, password hashing, security headers, and rate limiting.
 - **API documentation:** Swagger UI and OpenAPI documentation.
 - **Database management:** Prisma schema, migrations, and seed data.
