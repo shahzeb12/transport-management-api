@@ -21,6 +21,7 @@ const doc = {
     { name: "Vehicles", description: "Company vehicle management" },
     { name: "Bookings", description: "Trip booking management" },
     { name: "Drivers", description: "Company driver management" },
+    { name: "Trips", description: "Company trip management" },
   ],
   components: {
     securitySchemes: {
@@ -78,6 +79,15 @@ async function generateSwagger() {
   get: ["COMPANY_ADMIN", "DISPATCHER"],
   patch: ["COMPANY_ADMIN"],
 },
+"/api/v1/trips/": {
+  get: ["COMPANY_ADMIN", "DISPATCHER"],
+  post: ["COMPANY_ADMIN", "DISPATCHER"],
+},
+"/api/v1/trips/{id}": {
+  get: ["COMPANY_ADMIN", "DISPATCHER"],
+  patch: ["COMPANY_ADMIN", "DISPATCHER"],
+},
+
     };
 
     for (const [path, methods] of Object.entries(roleRequirements)) {
