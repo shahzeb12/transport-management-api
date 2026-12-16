@@ -18,15 +18,19 @@ export async function authenticate(
 ) {
   const authHeader = req.headers.authorization;
 
-  if (!authHeader?.startsWith("Bearer ")) {
-    return next(new ApiError(401, "Authentication required"));
-  }
+if (!authHeader) {
+  return next(new ApiError(401, "Authentication required"));
+}
 
-  const token = authHeader.split(" ")[1];
+const [scheme, token, ...extraParts] = authHeader.trim().split(/\s+/);
 
-  if (!token) {
-    return next(new ApiError(401, "Invalid authorization header"));
-  }
+if (
+  scheme?.toLowerCase() !== "bearer" ||
+  !token ||
+  extraParts.length > 0
+) {
+  return next(new ApiError(401, "Invalid authorization header"));
+}
 
   let tokenPayload;
 
