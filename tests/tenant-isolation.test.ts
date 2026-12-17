@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { describe, mock, expect, test } from "bun:test";
 import { buildUsersWhere } from "../src/modules/users/user.service";
-import { buildVehiclesWhere } from "../src/modules/vehicles/vehicle.service";
+import { buildVehiclesWhere, updateVehicle } from "../src/modules/vehicles/vehicle.service";
 import { calculateAvailableSeats } from "../src/modules/bookings/utils/seat-availability";
 import {
   createVehicleSchema,
@@ -60,6 +60,17 @@ describe("Tenant isolation", () => {
       "Company administrator is not assigned to a company"
     );
   });
+test("Super admin can query users across all companies", () => {
+  const superAdmin = {
+    userId: "super-admin-id",
+    role: "SUPER_ADMIN",
+    companyId: null,
+  };
+
+  const where = buildUsersWhere(superAdmin);
+
+  expect(where).toEqual({});
+});
     test("Alpha admin can only query Alpha vehicles", () => {
     const where = buildVehiclesWhere("company-alpha", {});
 
@@ -101,6 +112,73 @@ describe("Tenant isolation", () => {
       isActive: false,
     });
   });
+test("Vehicle update returns 404 when no company-scoped vehicle is updated", async () => {
+  const db = {
+    vehicle: {
+      findFirst: mock(() =>
+        Promise.resolve({
+          id: "vehicle-alpha",
+          companyId: "company-alpha",
+          registrationNo: "ABC-123",
+        })
+      ),
+      updateMany: mock(() => Promise.resolve({ count: 0 })),
+    },
+  } as any;
+
+  await expect(
+    updateVehicle(
+      "vehicle-alpha",
+      { make: "Toyota" },
+      { companyId: "company-alpha" },
+      db
+    )
+  ).rejects.toMatchObject({
+    statusCode: 404,
+    message: "Vehicle not found",
+  });
+});
+  test("Vehicle update is restricted to the authenticated company", async () => {
+  const updateMany = mock(() =>
+    Promise.resolve({ count: 1 })
+  );
+
+  const findFirst = mock(() =>
+    Promise.resolve({
+      id: "vehicle-alpha",
+      companyId: "company-alpha",
+    })
+  );
+
+  const db = {
+    vehicle: {
+      findFirst: mock(() =>
+        Promise.resolve({
+          id: "vehicle-alpha",
+          companyId: "company-alpha",
+          registrationNo: "ABC-123",
+        })
+      ),
+      updateMany,
+      findFirstOrThrow: findFirst,
+    },
+  } as any;
+
+  await updateVehicle(
+    "vehicle-alpha",
+    { make: "Toyota" },
+    { companyId: "company-alpha" },
+    db
+  );
+
+  expect(updateMany).toHaveBeenCalledWith({
+    where: {
+      id: "vehicle-alpha",
+      companyId: "company-alpha",
+    },
+    data: { make: "Toyota" },
+  });
+});
   
   describe("Driver tenant isolation", () => {
   test("Alpha admin can only query Alpha drivers", () => {

@@ -159,12 +159,25 @@ export async function updateVehicle(
     }
   }
 
-  return db.vehicle.update({
+   const result = await db.vehicle.updateMany({
     where: {
       id: vehicleId,
+      companyId: currentUser.companyId,
     },
     data: input,
   });
+
+  if (result.count === 0) {
+    throw new ApiError(404, "Vehicle not found");
+  }
+
+  return db.vehicle.findFirstOrThrow({
+    where: {
+      id: vehicleId,
+      companyId: currentUser.companyId,
+    },
+  });
+
 }
 
 export async function getVehicleById(
