@@ -22,6 +22,284 @@ describe("PostgreSQL integration", () => {
     await testPrisma.$disconnect();
   });
 
+  test("rejects bookings when the passenger has no company", async () => {
+    await expect(
+      createBooking(
+        "passenger-without-company",
+        null,
+        { tripId: "unused-trip-id", seats: 1 },
+        testPrisma,
+      ),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      message: "Passenger is not assigned to a company",
+    });
+  });
+
+  test("rejects bookings for cancelled trips", async () => {
+    const suffix = crypto.randomUUID();
+    let companyId: string | undefined;
+    let tripId: string | undefined;
+
+    try {
+      const company = await testPrisma.company.create({
+        data: {
+          name: `Cancelled Booking Company ${suffix}`,
+          slug: `cancelled-booking-${suffix}`,
+        },
+      });
+      companyId = company.id;
+
+      const driver = await createDriver(
+        { licenseNo: `CANCEL-BOOKING-${suffix}` },
+        { companyId },
+        testPrisma,
+      );
+
+      const vehicle = await testPrisma.vehicle.create({
+        data: {
+          companyId,
+          registrationNo: `CANCEL-BOOKING-${suffix}`,
+          capacity: 40,
+        },
+      });
+
+      const departureAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const arrivalAt = new Date(departureAt.getTime() + 4 * 60 * 60 * 1000);
+
+      const trip = await createTrip(
+        {
+          driverId: driver.id,
+          vehicleId: vehicle.id,
+          origin: "Karachi",
+          destination: "Hyderabad",
+          departureAt,
+          arrivalAt,
+        },
+        { companyId },
+        testPrisma,
+      );
+      tripId = trip.id;
+
+      await updateTrip(
+        trip.id,
+        { status: "CANCELLED" },
+        { companyId },
+        testPrisma,
+      );
+
+      const passenger = await testPrisma.user.create({
+        data: {
+          companyId,
+          name: "Cancelled Trip Passenger",
+          email: `cancelled-passenger-${suffix}@example.test`,
+          passwordHash: "test-hash",
+        },
+      });
+
+      await expect(
+        createBooking(
+          passenger.id,
+          companyId,
+          { tripId, seats: 1 },
+          testPrisma,
+        ),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: "Bookings are only allowed for scheduled trips",
+      });
+    } finally {
+      if (companyId) {
+        if (tripId) {
+          await testPrisma.booking.deleteMany({ where: { tripId } });
+          await testPrisma.trip.deleteMany({ where: { id: tripId } });
+        }
+        await testPrisma.user.deleteMany({
+          where: { companyId, email: { contains: suffix } },
+        });
+        await testPrisma.vehicle.deleteMany({ where: { companyId } });
+        await testPrisma.driver.deleteMany({ where: { companyId } });
+        await testPrisma.company.deleteMany({ where: { id: companyId } });
+      }
+    }
+  });
+
+  test("prevents a passenger from creating duplicate active bookings", async () => {
+    const suffix = crypto.randomUUID();
+    let companyId: string | undefined;
+    let tripId: string | undefined;
+
+    try {
+      const company = await testPrisma.company.create({
+        data: {
+          name: `Duplicate Booking Company ${suffix}`,
+          slug: `duplicate-booking-${suffix}`,
+        },
+      });
+      companyId = company.id;
+
+      const driver = await createDriver(
+        { licenseNo: `DUPLICATE-BOOKING-${suffix}` },
+        { companyId },
+        testPrisma,
+      );
+
+      const vehicle = await testPrisma.vehicle.create({
+        data: {
+          companyId,
+          registrationNo: `DUPLICATE-BOOKING-${suffix}`,
+          capacity: 40,
+        },
+      });
+
+      const departureAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const arrivalAt = new Date(departureAt.getTime() + 4 * 60 * 60 * 1000);
+
+      const trip = await createTrip(
+        {
+          driverId: driver.id,
+          vehicleId: vehicle.id,
+          origin: "Karachi",
+          destination: "Hyderabad",
+          departureAt,
+          arrivalAt,
+        },
+        { companyId },
+        testPrisma,
+      );
+      tripId = trip.id;
+
+      const passenger = await testPrisma.user.create({
+        data: {
+          companyId,
+          name: "Duplicate Booking Passenger",
+          email: `duplicate-passenger-${suffix}@example.test`,
+          passwordHash: "test-hash",
+        },
+      });
+
+      const firstBooking = await createBooking(
+        passenger.id,
+        companyId,
+        { tripId, seats: 1 },
+        testPrisma,
+      );
+
+      expect(firstBooking.status).toBe("PENDING");
+
+      await expect(
+        createBooking(
+          passenger.id,
+          companyId,
+          { tripId, seats: 1 },
+          testPrisma,
+        ),
+      ).rejects.toMatchObject({
+        statusCode: 409,
+        message: "You already have an active booking for this trip",
+      });
+    } finally {
+      if (companyId) {
+        if (tripId) {
+          await testPrisma.booking.deleteMany({ where: { tripId } });
+          await testPrisma.trip.deleteMany({ where: { id: tripId } });
+        }
+        await testPrisma.user.deleteMany({
+          where: { companyId, email: { contains: suffix } },
+        });
+        await testPrisma.vehicle.deleteMany({ where: { companyId } });
+        await testPrisma.driver.deleteMany({ where: { companyId } });
+        await testPrisma.company.deleteMany({ where: { id: companyId } });
+      }
+    }
+  });
+
+  test("rejects bookings when the trip vehicle is inactive", async () => {
+    const suffix = crypto.randomUUID();
+    let companyId: string | undefined;
+    let tripId: string | undefined;
+
+    try {
+      const company = await testPrisma.company.create({
+        data: {
+          name: `Inactive Vehicle Company ${suffix}`,
+          slug: `inactive-vehicle-${suffix}`,
+        },
+      });
+      companyId = company.id;
+
+      const driver = await createDriver(
+        { licenseNo: `INACTIVE-VEHICLE-${suffix}` },
+        { companyId },
+        testPrisma,
+      );
+
+      const vehicle = await testPrisma.vehicle.create({
+        data: {
+          companyId,
+          registrationNo: `INACTIVE-VEHICLE-${suffix}`,
+          capacity: 40,
+          isActive: true,
+        },
+      });
+
+      const departureAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const arrivalAt = new Date(departureAt.getTime() + 4 * 60 * 60 * 1000);
+
+      const trip = await createTrip(
+        {
+          driverId: driver.id,
+          vehicleId: vehicle.id,
+          origin: "Karachi",
+          destination: "Hyderabad",
+          departureAt,
+          arrivalAt,
+        },
+        { companyId },
+        testPrisma,
+      );
+      tripId = trip.id;
+await testPrisma.vehicle.update({
+  where: { id: vehicle.id },
+  data: { isActive: false },
+});
+
+      const passenger = await testPrisma.user.create({
+        data: {
+          companyId,
+          name: "Inactive Vehicle Passenger",
+          email: `inactive-vehicle-passenger-${suffix}@example.test`,
+          passwordHash: "test-hash",
+        },
+      });
+
+      await expect(
+        createBooking(
+          passenger.id,
+          companyId,
+          { tripId, seats: 1 },
+          testPrisma,
+        ),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: "Vehicle is not active",
+      });
+    } finally {
+      if (companyId) {
+        if (tripId) {
+          await testPrisma.booking.deleteMany({ where: { tripId } });
+          await testPrisma.trip.deleteMany({ where: { id: tripId } });
+        }
+        await testPrisma.user.deleteMany({
+          where: { companyId, email: { contains: suffix } },
+        });
+        await testPrisma.vehicle.deleteMany({ where: { companyId } });
+        await testPrisma.driver.deleteMany({ where: { companyId } });
+        await testPrisma.company.deleteMany({ where: { id: companyId } });
+      }
+    }
+  });
+
   test("rejects bookings that exceed trip capacity", async () => {
       const suffix = crypto.randomUUID();
       let companyId: string | undefined;

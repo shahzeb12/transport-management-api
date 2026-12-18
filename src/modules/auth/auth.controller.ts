@@ -19,7 +19,10 @@ import {
 
 type DatabaseClient = typeof prisma;
 
-export async function loginController(
+export function createLoginController(
+  service = loginUser
+) {
+  return async function loginController(
   req: Request,
   res: Response,
   next: NextFunction
@@ -172,7 +175,7 @@ export async function loginController(
   try {
     const input = loginSchema.parse(req.body);
 
-    const result = await loginUser(input);
+    const result = await service(input);
 
     return successResponse(res, {
       message: "Login successful",
@@ -181,9 +184,17 @@ export async function loginController(
   } catch (error) {
     next(error);
   }
+  };
 }
 
-export async function registerController(
+export const loginController = createLoginController();
+
+
+
+export function createRegisterController(
+  service = registerUser
+) {
+  return async function registerController(
   req: Request,
   res: Response,
   next: NextFunction
@@ -342,7 +353,7 @@ export async function registerController(
   try {
     const input = registerSchema.parse(req.body);
 
-    const user = await registerUser(input);
+    const user = await service(input);
 
     return successResponse(
       res,
@@ -355,11 +366,19 @@ export async function registerController(
   } catch (error) {
     next(error);
   }
+  };
 }
 
+export const registerController = createRegisterController();
 
 
-export async function refreshTokenController(
+
+
+
+export function createRefreshTokenController(
+  service = rotateRefreshToken
+) {
+  return async function refreshTokenController(
   req: Request,
   res: Response,
   next: NextFunction
@@ -428,7 +447,7 @@ export async function refreshTokenController(
 */
   try {
     const input = refreshTokenSchema.parse(req.body);
-    const result = await rotateRefreshToken(input.refreshToken);
+    const result = await service(input.refreshToken);
 
     return successResponse(res, {
       message: "Token refreshed successfully",
@@ -437,10 +456,18 @@ export async function refreshTokenController(
   } catch (error) {
     next(error);
   }
+  };
 }
 
+export const refreshTokenController = createRefreshTokenController();
 
-export async function logoutController(
+
+
+
+export function createLogoutController(
+  service = revokeRefreshToken
+) {
+  return async function logoutController(
   req: Request,
   res: Response,
   next: NextFunction
@@ -497,7 +524,7 @@ export async function logoutController(
   try {
     const input = logoutSchema.parse(req.body);
 
-    await revokeRefreshToken(input.refreshToken);
+    await service(input.refreshToken);
 
     return successResponse(res, {
       message: "Logout successful",
@@ -505,7 +532,12 @@ export async function logoutController(
   } catch (error) {
     next(error);
   }
+  };
 }
+
+export const logoutController = createLogoutController();
+
+
 
 export function createGetCurrentUserController(
   db: DatabaseClient = prisma
