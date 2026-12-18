@@ -35,11 +35,13 @@ Tasks should be moved out of this roadmap once implementation begins.
 
 ### 2.2 OAuth 2.0 / OpenID Connect
 
-- [ ] Select an identity provider.
-- [ ] Define the authentication flow.
-- [ ] Define external account linking.
-- [ ] Define external identity storage.
-- [ ] Implement the OAuth/OIDC integration.
+Design decision recorded in `docs/sso-oidc-design.md`
+(provider: Keycloak self-hosted, flow: Authorization Code + PKCE).
+
+- [ ] Stand up Keycloak (Docker) with realm and client configuration.
+- [ ] Add the `ExternalIdentity` model and migration.
+- [ ] Implement `/auth/sso/authorize` and `/auth/sso/callback`.
+- [ ] Implement account link/unlink endpoints.
 - [ ] Add authentication and callback integration tests.
 
 ---
@@ -108,34 +110,15 @@ another route.
 - [ ] Define whether passengers can modify existing bookings.
 - [ ] Define refund-related behavior if payments are introduced.
 
-### 5.3 Idempotency
-
-- [ ] Decide whether booking creation requires idempotency keys.
-- [ ] Define the idempotency-key format.
-- [ ] Define key expiration and persistence.
-- [ ] Define behavior for repeated requests.
-- [ ] Implement idempotency support if approved.
-- [ ] Add duplicate-request and concurrency tests.
-
 ---
 
 ## 6. Redis and Background Processing
-
-### 6.1 BullMQ
-
-- [ ] Configure BullMQ queues.
-- [ ] Define queue names and job payload schemas.
-- [ ] Configure worker connections.
-- [ ] Define retry policies.
-- [ ] Define failed-job handling.
-- [ ] Implement worker startup and graceful shutdown.
 
 ### 6.2 Notifications
 
 - [ ] Select notification delivery channels.
 - [ ] Select notification providers if external delivery is required.
-- [ ] Design notification event payloads.
-- [ ] Implement booking confirmation notifications.
+- [ ] Design notification event payloads for cancellation and trip status.
 - [ ] Implement booking cancellation notifications.
 - [ ] Implement trip status notifications.
 - [ ] Add notification delivery retry handling.
@@ -173,20 +156,13 @@ another route.
 
 ### 7.2 Audit Logging
 
-- [ ] Define which business actions require audit records.
-- [ ] Define audit-event structure.
-- [ ] Define audit retention requirements.
-- [ ] Implement audit logging.
-- [ ] Define audit-log access permissions.
-- [ ] Add tests for required audit events.
+- [ ] Define audit retention requirements and archival policy.
+- [ ] Define audit-log access permissions and an admin read endpoint.
+- [ ] Add rate limiting or alerting for repeated failed mutations.
 
-Potential audit events include:
-- Administrative user changes.
-- Vehicle changes.
-- Driver changes.
-- Trip creation and status changes.
-- Booking cancellation.
-- Other sensitive administrative operations.
+Implemented: `AuditLog` model, mutation-audit middleware (actor, entity,
+status, request id), and integration tests. Failed mutations are recorded
+alongside successful ones.
 
 ---
 
@@ -251,7 +227,7 @@ The following decisions must be made before the related implementation begins.
 
 | Area | Required decision |
 |---|---|
-| OAuth/OIDC | Identity provider and authentication flow |
+| OAuth/OIDC | ~~Identity provider and authentication flow~~ — decided: Keycloak + Authorization Code with PKCE (`docs/sso-oidc-design.md`) |
 | Driver permissions | Exact driver capabilities |
 | Trip lifecycle | Allowed status transitions |
 | Scheduling | Buffer and availability rules |

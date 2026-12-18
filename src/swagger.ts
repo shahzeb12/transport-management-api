@@ -18,6 +18,7 @@ const doc = {
   ],
   tags: [
     { name: "Authentication", description: "User registration and login" },
+    { name: "Users", description: "User management and GDPR data rights" },
     { name: "Vehicles", description: "Company vehicle management" },
     { name: "Bookings", description: "Trip booking management" },
     { name: "Drivers", description: "Company driver management" },
@@ -59,6 +60,24 @@ async function generateSwagger() {
     const roleRequirements = {
       "/api/v1/users/": {
         get: ["SUPER_ADMIN", "COMPANY_ADMIN"],
+      },
+      "/api/v1/users/me": {
+        delete: [
+          "SUPER_ADMIN",
+          "COMPANY_ADMIN",
+          "DISPATCHER",
+          "DRIVER",
+          "PASSENGER",
+        ],
+      },
+      "/api/v1/users/me/export": {
+        get: [
+          "SUPER_ADMIN",
+          "COMPANY_ADMIN",
+          "DISPATCHER",
+          "DRIVER",
+          "PASSENGER",
+        ],
       },
       "/api/v1/vehicles/": {
   get: ["COMPANY_ADMIN", "DISPATCHER"],

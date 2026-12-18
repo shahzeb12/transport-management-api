@@ -2,9 +2,12 @@ import { createServer } from "node:http";
 import { checkDatabaseConnection, prisma } from "./config/database";
 import { env } from "./config/env";
 import { connectRedis, redis } from "./config/redis";
+import { startBookingNotificationWorker } from "./workers/booking-notification.worker";
+import type { Worker } from "bullmq";
 
 const PORT = env.PORT;
 let server: ReturnType<typeof createServer> | undefined;
+let notificationWorker: Worker | undefined;
 let isShuttingDown = false;
 
 function handleShutdown(signal: string) {
@@ -25,6 +28,11 @@ async function shutdown(server: ReturnType<typeof createServer>) {
 
   server.close(async () => {
     try {
+      if (notificationWorker) {
+        await notificationWorker.close();
+        console.log("Notification worker stopped");
+      }
+
       await prisma.$disconnect();
       console.log("Database disconnected");
 
@@ -45,6 +53,9 @@ async function startServer() {
   try {
     await checkDatabaseConnection();
     await connectRedis();
+
+    notificationWorker = startBookingNotificationWorker();
+    console.log("Booking notification worker started");
 
     const { default: app } = await import("./app");
 

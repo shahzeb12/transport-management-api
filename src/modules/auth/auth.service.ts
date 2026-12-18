@@ -18,7 +18,7 @@ export async function loginUser(
     },
   });
 
-  if (!user || !user.isActive) {
+  if (!user || !user.isActive || !user.passwordHash) {
     throw new ApiError(401, "Invalid email or password");
   }
 

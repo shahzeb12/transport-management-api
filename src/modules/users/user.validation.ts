@@ -7,3 +7,11 @@ export const getUsersQuerySchema = z.object({
 });
 
 export type GetUsersQuery = z.infer<typeof getUsersQuerySchema>;
+
+export const anonymizeMeSchema = z.object({}).strict();
+
+export type AnonymizeMeInput = z.infer<typeof anonymizeMeSchema>;
+
+export const exportMeSchema = z.object({}).strict();
+
+export type ExportMeInput = z.infer<typeof exportMeSchema>;

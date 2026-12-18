@@ -2,7 +2,7 @@ model Driver {
   id            String    @id @default(uuid())
   companyId     String
   userId        String?   @unique
-  licenseNo     String
+  licenseNo     String?
   licenseType   String?
   licenseExpiry DateTime?
   isAvailable   Boolean   @default(true)

@@ -17,6 +17,10 @@
       "description": "User registration and login"
     },
     {
+      "name": "Users",
+      "description": "User management and GDPR data rights"
+    },
+    {
       "name": "Vehicles",
       "description": "Company vehicle management"
     },
@@ -470,6 +474,31 @@
         }
       }
     },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Get current authenticated user",
+        "description": "Returns the profile of the currently authenticated user.",
+        "responses": {
+          "200": {
+            "description": "Current user retrieved successfully"
+          },
+          "401": {
+            "description": "Authentication required or invalid token"
+          },
+          "404": {
+            "description": "User not found"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "tags": [
@@ -845,6 +874,202 @@
         ]
       }
     },
+    "/api/v1/users/me": {
+      "delete": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Anonymize my account (GDPR right to erasure)",
+        "description": "Permanently strips personal data for the authenticated user: name, email, and password hash are removed, refresh tokens are revoked, linked driver license data is cleared, and the account is deactivated. Bookings and trips are retained for operational integrity without personal identifiers.",
+        "responses": {
+          "200": {
+            "description": "Account anonymized successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Account anonymized successfully"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "example": "uuid"
+                        },
+                        "anonymizedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "example": "2026-12-18T10:00:00.000Z"
+                        },
+                        "isActive": {
+                          "type": "boolean",
+                          "example": false
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (unexpected request body)"
+          },
+          "401": {
+            "description": "Authentication required or account is inactive"
+          },
+          "409": {
+            "description": "Account has already been anonymized"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "SUPER_ADMIN",
+          "COMPANY_ADMIN",
+          "DISPATCHER",
+          "DRIVER",
+          "PASSENGER"
+        ]
+      }
+    },
+    "/api/v1/users/me/export": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Export my personal data (GDPR right to portability)",
+        "description": "Returns all personal data associated with the authenticated user: profile, bookings with trip and vehicle details, and any linked driver record including trip history. Password hashes and token data are never included.",
+        "responses": {
+          "200": {
+            "description": "Personal data exported successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Personal data exported successfully"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "user": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "example": "uuid"
+                            },
+                            "name": {
+                              "type": "string",
+                              "nullable": true,
+                              "example": "John Doe"
+                            },
+                            "email": {
+                              "type": "string",
+                              "format": "email",
+                              "nullable": true,
+                              "example": "john@example.com"
+                            },
+                            "role": {
+                              "type": "string",
+                              "example": "PASSENGER"
+                            },
+                            "companyId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "nullable": true,
+                              "example": "uuid"
+                            },
+                            "isActive": {
+                              "type": "boolean",
+                              "example": true
+                            },
+                            "anonymizedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true,
+                              "example": null
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "example": "2026-12-18T10:00:00.000Z"
+                            },
+                            "updatedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "example": "2026-12-18T10:00:00.000Z"
+                            }
+                          }
+                        },
+                        "bookings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "driver": {
+                          "type": "object",
+                          "nullable": true,
+                          "example": null
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (unexpected request body)"
+          },
+          "401": {
+            "description": "Authentication required or account is inactive"
+          },
+          "404": {
+            "description": "User not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "SUPER_ADMIN",
+          "COMPANY_ADMIN",
+          "DISPATCHER",
+          "DRIVER",
+          "PASSENGER"
+        ]
+      }
+    },
     "/api/v1/vehicles/": {
       "get": {
         "tags": [
@@ -1017,10 +1242,28 @@
           "Bookings"
         ],
         "summary": "Create a trip booking",
-        "description": "Creates a booking for the authenticated passenger on a scheduled trip.",
+        "description": "Creates a booking for the authenticated passenger on a scheduled trip. Supports safe retries: send an Idempotency-Key header (UUID) and duplicate requests will replay the original response instead of creating another booking.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "format": "uuid",
+            "description": "Optional UUID that makes retries safe. Replays of a completed request return the original response with the Idempotency-Replayed header set to true.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
+          "200": {
+            "description": "OK"
+          },
           "201": {
             "description": "Booking created successfully"
+          },
+          "409": {
+            "description": "Duplicate active booking, insufficient seats, or an earlier request with the same Idempotency-Key is still in progress"
           }
         },
         "requestBody": {

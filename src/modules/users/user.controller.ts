@@ -2,9 +2,12 @@
 import { Response, NextFunction } from "express";
 import { AuthenticatedRequest } from "../../middleware/auth.middleware";
 import { ApiError } from "../../utils/api-error";
-import { getUsersQuerySchema } from "./user.validation";
-import { getUsers } from "./user.service";
+import { getUsersQuerySchema, anonymizeMeSchema, exportMeSchema } from "./user.validation";
+import { getUsers, anonymizeUser, exportUser } from "./user.service";
 import { successResponse } from "../../utils/api-response";
+import { prisma } from "../../config/database";
+
+type DatabaseClient = typeof prisma;
 
 export async function getUsersController(
   req: AuthenticatedRequest,
@@ -215,3 +218,160 @@ export async function getUsersController(
     next(error);
   }
 }
+
+export function createAnonymizeMeController(db: DatabaseClient = prisma) {
+  return async function anonymizeMeController(
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ) {
+  /*
+    #swagger.tags = ['Users']
+    #swagger.summary = 'Anonymize my account (GDPR right to erasure)'
+    #swagger.description = 'Permanently strips personal data for the authenticated user: name, email, and password hash are removed, refresh tokens are revoked, linked driver license data is cleared, and the account is deactivated. Bookings and trips are retained for operational integrity without personal identifiers.'
+    #swagger.security = [{ bearerAuth: [] }]
+
+    #swagger.responses[200] = {
+      description: 'Account anonymized successfully',
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean', example: true },
+              message: { type: 'string', example: 'Account anonymized successfully' },
+              data: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string', format: 'uuid', example: 'uuid' },
+                  anonymizedAt: { type: 'string', format: 'date-time', example: '2026-12-18T10:00:00.000Z' },
+                  isActive: { type: 'boolean', example: false }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    #swagger.responses[400] = {
+      description: 'Validation failed (unexpected request body)'
+    }
+
+    #swagger.responses[401] = {
+      description: 'Authentication required or account is inactive'
+    }
+
+    #swagger.responses[409] = {
+      description: 'Account has already been anonymized'
+    }
+
+    #swagger.responses[500] = {
+      description: 'Internal server error'
+    }
+  */
+    try {
+      if (!req.user) {
+        throw new ApiError(401, "Authentication required");
+      }
+
+      anonymizeMeSchema.parse(req.body ?? {});
+
+      const result = await anonymizeUser(req.user.userId, db);
+
+      return successResponse(res, {
+        message: "Account anonymized successfully",
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+export const anonymizeMeController = createAnonymizeMeController();
+
+export function createExportMeController(db: DatabaseClient = prisma) {
+  return async function exportMeController(
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ) {
+  /*
+    #swagger.tags = ['Users']
+    #swagger.summary = 'Export my personal data (GDPR right to portability)'
+    #swagger.description = 'Returns all personal data associated with the authenticated user: profile, bookings with trip and vehicle details, and any linked driver record including trip history. Password hashes and token data are never included.'
+    #swagger.security = [{ bearerAuth: [] }]
+
+    #swagger.responses[200] = {
+      description: 'Personal data exported successfully',
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean', example: true },
+              message: { type: 'string', example: 'Personal data exported successfully' },
+              data: {
+                type: 'object',
+                properties: {
+                  user: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string', format: 'uuid', example: 'uuid' },
+                      name: { type: 'string', nullable: true, example: 'John Doe' },
+                      email: { type: 'string', format: 'email', nullable: true, example: 'john@example.com' },
+                      role: { type: 'string', example: 'PASSENGER' },
+                      companyId: { type: 'string', format: 'uuid', nullable: true, example: 'uuid' },
+                      isActive: { type: 'boolean', example: true },
+                      anonymizedAt: { type: 'string', format: 'date-time', nullable: true, example: null },
+                      createdAt: { type: 'string', format: 'date-time', example: '2026-12-18T10:00:00.000Z' },
+                      updatedAt: { type: 'string', format: 'date-time', example: '2026-12-18T10:00:00.000Z' }
+                    }
+                  },
+                  bookings: { type: 'array', items: { type: 'object' } },
+                  driver: { type: 'object', nullable: true, example: null }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    #swagger.responses[400] = {
+      description: 'Validation failed (unexpected request body)'
+    }
+
+    #swagger.responses[401] = {
+      description: 'Authentication required or account is inactive'
+    }
+
+    #swagger.responses[404] = {
+      description: 'User not found'
+    }
+
+    #swagger.responses[500] = {
+      description: 'Internal server error'
+    }
+  */
+    try {
+      if (!req.user) {
+        throw new ApiError(401, "Authentication required");
+      }
+
+      exportMeSchema.parse(req.body ?? {});
+
+      const result = await exportUser(req.user.userId, db);
+
+      return successResponse(res, {
+        message: "Personal data exported successfully",
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+export const exportMeController = createExportMeController();

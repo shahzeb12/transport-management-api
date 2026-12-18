@@ -50,6 +50,22 @@ This API provides a centralized backend for those workflows. It supports multipl
 - Duplicate active-booking prevention.
 - Transaction-based booking operations.
 - PostgreSQL row-level locking to protect capacity during concurrent booking requests.
+- Optional `Idempotency-Key` header for safe retries: duplicate requests replay the original response instead of creating another booking.
+
+### GDPR Data Rights
+- `DELETE /api/v1/users/me` — anonymizes the account: strips name, email, and password hash, revokes refresh tokens, clears linked driver license data, and deactivates the account while retaining bookings for operational integrity.
+- `GET /api/v1/users/me/export` — returns the user's personal data (profile, bookings with trip and vehicle details, driver record) without secrets such as password hashes or token hashes.
+
+### Background Notifications
+- BullMQ queue with a worker for booking confirmations.
+- Exponential retry policy (3 attempts) and structured failed-job logging.
+- Worker startup and graceful shutdown wired into the server lifecycle.
+- Delivery channel selection is deferred; the processor currently emits a structured log.
+
+### Audit Logging
+- Every mutating request (POST/PUT/PATCH/DELETE) is recorded in an `audit_logs` table.
+- Captures actor, role, company, entity type/id, status code, and request ID.
+- Failed mutations are recorded alongside successful ones for security review.
 
 ## Engineering Highlights
 
@@ -90,6 +106,7 @@ Rotation and replacement operations are performed within a database transaction.
 | Database | PostgreSQL |
 | ORM | Prisma 7 |
 | Infrastructure / Rate Limiting | Redis |
+| Background Jobs | BullMQ |
 | Authentication | JWT, Refresh Tokens |
 | Validation | Zod |
 | Security | Helmet, bcryptjs |
@@ -115,10 +132,15 @@ transport-management-api/
 │   │   ├── trips/
 │   │   ├── users/
 │   │   └── vehicles/
+│   ├── queues/
+│   ├── workers/
 │   ├── utils/
 │   ├── app.ts
 │   ├── server.ts
 │   └── swagger.ts
+├── docs/
+│   ├── architecture.md
+│   └── sso-oidc-design.md
 ├── tests/
 │   └── integration/
 ├── .env.example
@@ -250,6 +272,14 @@ API base path:
 | GET | `/api/v1/auth/me` | Retrieve the authenticated user |
 | POST | `/api/v1/auth/refresh` | Rotate a refresh token |
 | POST | `/api/v1/auth/logout` | Revoke a refresh token |
+
+### User and GDPR Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/users` | List company users (admin) |
+| DELETE | `/api/v1/users/me` | Anonymize the authenticated account (GDPR erasure) |
+| GET | `/api/v1/users/me/export` | Export the authenticated user's personal data (GDPR portability) |
 
 Refer to Swagger UI for request schemas, response formats, and authorization requirements.
 

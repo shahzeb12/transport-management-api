@@ -24,7 +24,14 @@ export async function createBookingController(
 /*
   #swagger.tags = ['Bookings']
   #swagger.summary = 'Create a trip booking'
-  #swagger.description = 'Creates a booking for the authenticated passenger on a scheduled trip.'
+  #swagger.description = 'Creates a booking for the authenticated passenger on a scheduled trip. Supports safe retries: send an Idempotency-Key header (UUID) and duplicate requests will replay the original response instead of creating another booking.'
+  #swagger.parameters['Idempotency-Key'] = {
+    in: 'header',
+    required: false,
+    type: 'string',
+    format: 'uuid',
+    description: 'Optional UUID that makes retries safe. Replays of a completed request return the original response with the Idempotency-Replayed header set to true.'
+  }
   #swagger.requestBody = {
     required: true,
     content: {
@@ -52,6 +59,9 @@ export async function createBookingController(
   }
   #swagger.responses[201] = {
     description: 'Booking created successfully'
+  }
+  #swagger.responses[409] = {
+    description: 'Duplicate active booking, insufficient seats, or an earlier request with the same Idempotency-Key is still in progress'
   }
 */
   try {

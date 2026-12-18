@@ -5,6 +5,7 @@ import type { PrismaClient } from "../../../generated/prisma/client";
 import { ApiError } from "../../utils/api-error";
 import type { ListBookingsQuery , CreateBookingInput } from "./booking.validation";
 import { calculateAvailableSeats } from "./utils/seat-availability";
+import { enqueueBookingConfirmation } from "../../queues/booking-notification.queue";
 
 
 export async function createBooking(
@@ -17,7 +18,7 @@ export async function createBooking(
     throw new ApiError(403, "Passenger is not assigned to a company");
   }
 
-  return db.$transaction(async (tx) => {
+  const booking = await db.$transaction(async (tx) => {
     // Lock the trip row so concurrent bookings cannot oversell capacity.
     const lockedTrips = await tx.$queryRaw<{ id: string }[]>`
       SELECT id
@@ -105,6 +106,46 @@ const availableSeats = calculateAvailableSeats(
       },
     });
   });
+
+  // Booking is committed; notification delivery is best-effort so a Redis
+  // outage never rolls back a confirmed reservation.
+  try {
+    const [trip, passenger] = await Promise.all([
+      db.trip.findUnique({
+        where: { id: booking.tripId },
+        select: {
+          origin: true,
+          destination: true,
+          departureAt: true,
+        },
+      }),
+      db.user.findUnique({
+        where: { id: booking.passengerId },
+        select: {
+          name: true,
+          email: true,
+        },
+      }),
+    ]);
+
+    if (trip && passenger) {
+      await enqueueBookingConfirmation({
+        bookingId: booking.id,
+        passengerId: booking.passengerId,
+        passengerName: passenger.name ?? "",
+        passengerEmail: passenger.email,
+        tripId: booking.tripId,
+        origin: trip.origin,
+        destination: trip.destination,
+        departureAt: trip.departureAt.toISOString(),
+        seats: booking.seats,
+      });
+    }
+  } catch (error) {
+    console.error("Failed to enqueue booking confirmation:", error);
+  }
+
+  return booking;
 }
 
 

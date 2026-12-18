@@ -3,6 +3,7 @@ import { Router } from "express";
 
 import { authenticate } from "../../middleware/auth.middleware";
 import { authorize } from "../../middleware/role.middleware";
+import { idempotency } from "../../middleware/idempotency.middleware";
 
 import {
   createBookingController,
@@ -17,6 +18,7 @@ router.use(authenticate);
 router.post(
   "/",
   authorize("PASSENGER"),
+  idempotency,
   createBookingController
 );
 

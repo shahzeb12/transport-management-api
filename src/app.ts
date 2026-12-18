@@ -2,6 +2,7 @@ import swaggerUi from "swagger-ui-express";
 import swaggerDocument from "./swagger-output.json";
 import { requestIdMiddleware } from "./middleware/request-id.middleware";
 import { requestLoggerMiddleware } from "./middleware/request-logger.middleware";
+import { audit } from "./middleware/audit.middleware";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -18,6 +19,7 @@ const app = express();
 
 app.use(requestIdMiddleware);
 app.use(requestLoggerMiddleware);
+app.use(audit);
 app.use(helmet());
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
