@@ -28,8 +28,8 @@ export function RegisterPage() {
       } else {
         setError(res.data?.message ?? "Registration failed");
       }
-    } catch {
-      setError("Network error");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error");
     } finally {
       setLoading(false);
     }

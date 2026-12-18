@@ -27,8 +27,8 @@ export function LoginPage() {
       } else {
         setError(res.data?.message ?? "Login failed");
       }
-    } catch {
-      setError("Network error");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error");
     } finally {
       setLoading(false);
     }

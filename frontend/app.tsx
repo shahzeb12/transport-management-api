@@ -73,11 +73,14 @@ function App() {
       .then((res) => {
         if (res.status === 200 && res.data?.data) {
           setUser(res.data.data);
-        } else {
+        } else if (res.status === 401) {
+          // Only clear tokens when the server explicitly rejects them.
           clearTokens();
         }
+        // Network errors keep tokens so a reload after the backend is
+        // back up restores the session.
       })
-      .catch(() => clearTokens())
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 

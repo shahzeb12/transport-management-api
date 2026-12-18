@@ -57,6 +57,19 @@ async function tryRefresh(): Promise<boolean> {
   }
 }
 
+async function fetchApi(
+  url: string,
+  init: RequestInit,
+): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new Error(
+      `Cannot reach API at ${API_BASE}. Is the backend running? (bun run start)`,
+    );
+  }
+}
+
 async function request<T = unknown>(
   path: string,
   options: ApiOptions = {},
@@ -80,7 +93,7 @@ async function request<T = unknown>(
     reqHeaders["Idempotency-Key"] = idempotencyKey;
   }
 
-  let res = await fetch(`${API_BASE}${path}`, {
+  let res = await fetchApi(`${API_BASE}${path}`, {
     method,
     headers: reqHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -93,7 +106,7 @@ async function request<T = unknown>(
       const newToken = getAccessToken();
       if (newToken) {
         reqHeaders["Authorization"] = `Bearer ${newToken}`;
-        res = await fetch(`${API_BASE}${path}`, {
+        res = await fetchApi(`${API_BASE}${path}`, {
           method,
           headers: reqHeaders,
           body: body !== undefined ? JSON.stringify(body) : undefined,

@@ -55,7 +55,11 @@ export function BookingsPage() {
           setTrips(tripList.filter((t) => t.status === "SCHEDULED"));
         }
       })
-      .catch(() => setError("Network error"))
+      .catch((err) =>
+        setError(
+          err instanceof Error ? err.message : "Network error",
+        ),
+      )
       .finally(() => setLoading(false));
   };
 
@@ -104,8 +108,8 @@ export function BookingsPage() {
       } else {
         setError(res.data?.message ?? "Failed to create booking");
       }
-    } catch {
-      setError("Network error");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error");
     } finally {
       setCreating(false);
     }

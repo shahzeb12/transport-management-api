@@ -25,7 +25,11 @@ export function TripsPage() {
           setError(res.data?.message ?? "Failed to load trips");
         }
       })
-      .catch(() => setError("Network error"))
+      .catch((err) =>
+        setError(
+          err instanceof Error ? err.message : "Network error",
+        ),
+      )
       .finally(() => setLoading(false));
   }, []);
 
