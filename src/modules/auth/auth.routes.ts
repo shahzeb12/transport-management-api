@@ -8,7 +8,9 @@ import {
   logoutController,
   getCurrentUserController,
   updateProfileController,
-  changePasswordController
+  changePasswordController,
+  getSsoConfigController,
+  ssoCallbackController
 } from "./auth.controller";
 
 import {
@@ -28,5 +30,7 @@ router.patch("/profile", authenticate, updateProfileController);
 router.patch("/password", authenticate, changePasswordController);
 router.post("/refresh", refreshRateLimiter, refreshTokenController);
 router.post("/logout", logoutController);
+router.get("/sso/config", getSsoConfigController);
+router.post("/sso/callback", refreshRateLimiter, ssoCallbackController);
 
 export default router;

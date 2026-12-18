@@ -10,6 +10,7 @@ import {
   logoutSchema,
   updateProfileSchema,
   changePasswordSchema,
+  ssoCallbackSchema,
 } from "./auth.validation";
 
 import {
@@ -18,6 +19,12 @@ import {
   updateProfile,
   changePassword,
 } from "./auth.service";
+
+import {
+  getOidcSettings,
+  getDiscovery,
+  completeSsoCallback,
+} from "./sso.service";
 
 import {
   rotateRefreshToken,
@@ -690,3 +697,93 @@ export async function changePasswordController(
   }
 }
 
+
+export async function getSsoConfigController(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  /*
+    #swagger.tags = ['Authentication']
+    #swagger.summary = 'Get SSO configuration'
+    #swagger.description = 'Returns the OIDC settings the frontend needs to start the Authorization Code + PKCE flow. enabled is false when SSO is not configured.'
+    #swagger.responses[200] = { description: 'SSO configuration retrieved' }
+  */
+  try {
+    const settings = getOidcSettings();
+
+    if (!settings) {
+      return successResponse(res, {
+        message: "SSO is not configured",
+        data: { enabled: false },
+      });
+    }
+
+    let discovery;
+    try {
+      discovery = await getDiscovery(settings);
+    } catch {
+      return successResponse(res, {
+        message: "Identity provider is unavailable",
+        data: { enabled: false },
+      });
+    }
+
+    return successResponse(res, {
+      message: "SSO configuration retrieved",
+      data: {
+        enabled: true,
+        issuer: settings.issuer,
+        clientId: settings.clientId,
+        redirectUri: settings.redirectUri,
+        scopes: settings.scopes,
+        authorizationEndpoint: discovery.authorization_endpoint,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function ssoCallbackController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  /*
+    #swagger.tags = ['Authentication']
+    #swagger.summary = 'Complete SSO sign-in'
+    #swagger.description = 'Exchanges an OIDC authorization code (with PKCE verifier) for the application access token and refresh token. The external tokens never leave the backend.'
+    #swagger.requestBody = {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            required: ["code", "codeVerifier", "nonce", "redirectUri"],
+            properties: {
+              code: { type: "string" },
+              codeVerifier: { type: "string" },
+              nonce: { type: "string" },
+              redirectUri: { type: "string", format: "uri" }
+            }
+          }
+        }
+      }
+    }
+    #swagger.responses[200] = { description: 'SSO sign-in successful' }
+    #swagger.responses[401] = { description: 'Code exchange or id_token validation failed' }
+    #swagger.responses[409] = { description: 'Local account with the same email exists and must be linked explicitly' }
+  */
+  try {
+    const input = ssoCallbackSchema.parse(req.body);
+    const result = await completeSsoCallback(input);
+
+    return successResponse(res, {
+      message: "SSO sign-in successful",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}

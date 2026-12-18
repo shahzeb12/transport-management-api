@@ -15,6 +15,7 @@ model User {
   bookings Booking[]
   refreshTokens RefreshToken[]
   notifications Notification[]
+  externalIdentities ExternalIdentity[]
 
   @@index([companyId])
   @@index([anonymizedAt])

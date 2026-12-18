@@ -728,6 +728,71 @@
         }
       }
     },
+    "/api/v1/auth/sso/config": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Get SSO configuration",
+        "description": "Returns the OIDC settings the frontend needs to start the Authorization Code + PKCE flow. enabled is false when SSO is not configured.",
+        "responses": {
+          "200": {
+            "description": "SSO configuration retrieved"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sso/callback": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Complete SSO sign-in",
+        "description": "Exchanges an OIDC authorization code (with PKCE verifier) for the application access token and refresh token. The external tokens never leave the backend.",
+        "responses": {
+          "200": {
+            "description": "SSO sign-in successful"
+          },
+          "401": {
+            "description": "Code exchange or id_token validation failed"
+          },
+          "409": {
+            "description": "Local account with the same email exists and must be linked explicitly"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "codeVerifier",
+                  "nonce",
+                  "redirectUri"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "codeVerifier": {
+                    "type": "string"
+                  },
+                  "nonce": {
+                    "type": "string"
+                  },
+                  "redirectUri": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/": {
       "get": {
         "tags": [

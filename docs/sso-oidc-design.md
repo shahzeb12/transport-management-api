@@ -1,8 +1,24 @@
 # Transport Management API — SSO / OpenID Connect Design
 
-**Status:** Design decision complete — implementation pending
+**Status:** Backend + frontend flow implemented (provider setup pending)
 **Last Updated:** December 18, 2026
 **Related:** `future-roadmap.md` §2.2, `docs/architecture.md`
+
+## Implementation Notes
+
+The API and demo frontend implement the flow described here:
+
+- `GET /api/v1/auth/sso/config` exposes the client-side settings (disabled when unconfigured).
+- `POST /api/v1/auth/sso/callback` performs the server-side code exchange, `id_token`
+  verification (JWKS via `jose`), nonce check, and account linking, then returns the
+  application's own access/refresh tokens.
+- `ExternalIdentity` model + migration (`external_identities` table).
+- Frontend: "Sign in with SSO" on the login page, PKCE (S256) + state + nonce generated
+  in the browser, and a callback handler at the root URL.
+
+Configure with `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (optional for
+public clients), `OIDC_REDIRECT_URI`, and `OIDC_SCOPES`. The `link`/`unlink` endpoints
+(§4.3) remain future work.
 
 ---
 

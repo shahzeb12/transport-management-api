@@ -35,3 +35,12 @@ export const changePasswordSchema = z.object({
 });
 
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+export const ssoCallbackSchema = z.object({
+  code: z.string().min(1),
+  codeVerifier: z.string().min(43).max(128),
+  nonce: z.string().min(1).max(128),
+  redirectUri: z.string().url(),
+});
+
+export type SsoCallbackInput = z.infer<typeof ssoCallbackSchema>;

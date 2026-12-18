@@ -78,6 +78,13 @@ This API provides a centralized backend for those workflows. It supports multipl
 - `PATCH /api/v1/vehicles/:id/location` records a position (company-scoped; admins, dispatchers, drivers).
 - The demo frontend renders vehicles on a Leaflet map with OpenStreetMap tiles (free, no API key) and polls positions every 5 seconds.
 
+### Single Sign-On (OIDC)
+- Authorization Code + PKCE flow against any OIDC provider (Keycloak recommended; see `docs/sso-oidc-design.md`).
+- `GET /api/v1/auth/sso/config` exposes the frontend configuration (disabled unless `OIDC_ISSUER`, `OIDC_CLIENT_ID`, and `OIDC_REDIRECT_URI` are set).
+- `POST /api/v1/auth/sso/callback` exchanges the authorization code server-side, verifies the `id_token` against the provider JWKS, validates the nonce, and returns the application's own JWT + refresh token.
+- External identities are stored in `external_identities`; existing local accounts are never auto-linked by email.
+- The demo frontend shows "Sign in with SSO" when configured and handles the provider redirect.
+
 ### Demo Frontend
 - React single-page app served by a second Bun server (`bun run frontend`, port 3001) using Bun HTML imports.
 - Pages: Login/Register, Dashboard, Bookings (with `Idempotency-Key`), Trips, Notifications, Profile, GDPR, and admin views (Users, Vehicles, Drivers, Audit Log).

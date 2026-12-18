@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { api, setTokens, formatApiError } from "../api";
 import { useAuth } from "../app";
+import { beginSso, type SsoConfig } from "../sso";
 
 export function LoginPage() {
   const { setUser } = useAuth();
@@ -8,6 +9,18 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [ssoConfig, setSsoConfig] = useState<SsoConfig | null>(null);
+
+  useEffect(() => {
+    api
+      .get<{ data: SsoConfig }>("/auth/sso/config")
+      .then((res) => {
+        if (res.status === 200 && res.data?.data) {
+          setSsoConfig(res.data.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +78,37 @@ export function LoginPage() {
             {loading ? "Signing in..." : "Sign In"}
           </button>
         </form>
+
+        {ssoConfig?.enabled && (
+          <>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                margin: "18px 0 10px",
+                color: "var(--text-muted)",
+                fontSize: 12,
+              }}
+            >
+              <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
+              or
+              <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
+            </div>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ width: "100%", justifyContent: "center" }}
+              onClick={() => {
+                beginSso(ssoConfig).catch((err) =>
+                  setError(err instanceof Error ? err.message : "SSO failed"),
+                );
+              }}
+            >
+              Sign in with SSO
+            </button>
+          </>
+        )}
 
         <div className="auth-footer">
           Don't have an account? <a href="#/register">Register</a>

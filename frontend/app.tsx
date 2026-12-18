@@ -15,6 +15,7 @@ import { DriversPage } from "./pages/Drivers";
 import { ProfilePage } from "./pages/Profile";
 import { NotificationsPage } from "./pages/Notifications";
 import { TrackingPage } from "./pages/Tracking";
+import { SsoCallbackPage } from "./pages/SsoCallback";
 
 // Simple hash-based router
 function useRoute() {
@@ -92,6 +93,13 @@ function App() {
   }, []);
 
   const authValue: AuthContextValue = { user, setUser, logout };
+
+  // OIDC redirect back from the identity provider carries ?code&state
+  // (or ?error) on the root URL. Handle it before any auth gating.
+  const callbackParams = new URLSearchParams(window.location.search);
+  if (callbackParams.get("code") || callbackParams.get("error")) {
+    return <SsoCallbackPage />;
+  }
 
   if (loading) {
     return (
