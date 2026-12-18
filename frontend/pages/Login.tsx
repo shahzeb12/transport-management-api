@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { api, setTokens } from "../api";
+import { api, setTokens, formatApiError } from "../api";
 import { useAuth } from "../app";
 
 export function LoginPage() {
@@ -25,7 +25,7 @@ export function LoginPage() {
         setUser(user);
         window.location.reload();
       } else {
-        setError(res.data?.message ?? "Login failed");
+        setError(formatApiError(res.data));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error");

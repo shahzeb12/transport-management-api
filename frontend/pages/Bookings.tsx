@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from "react";
-import { api } from "../api";
+import React, { useState, useEffect, useCallback } from "react";
+import { api, formatApiError } from "../api";
+import { Pagination } from "../components/Pagination";
+import { TableSkeleton } from "../components/TableSkeleton";
 
 interface Trip {
   id: string;
@@ -31,26 +33,35 @@ export function BookingsPage() {
   const [success, setSuccess] = useState("");
   const [replayInfo, setReplayInfo] = useState("");
 
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalRecords, setTotalRecords] = useState(0);
+
   // Create form
   const [tripId, setTripId] = useState("");
   const [seats, setSeats] = useState(1);
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [creating, setCreating] = useState(false);
 
-  const fetchData = () => {
+  const fetchData = useCallback(() => {
     setLoading(true);
     Promise.all([
-      api.get<{ data: { data: Booking[]; pagination: any } }>("/bookings"),
-      api.get<{ data: { trips: Trip[] } }>("/trips"),
+      api.get<{ data: { data: Booking[]; pagination: any } }>(
+        `/bookings?page=${currentPage}&limit=20`,
+      ),
+      api.get<{ data: { trips: Trip[]; pagination: any } }>("/trips"),
     ])
       .then(([bookingsRes, tripsRes]) => {
         const bookingList = bookingsRes.data?.data?.data;
         if (bookingsRes.status === 200 && Array.isArray(bookingList)) {
           setBookings(bookingList);
+          setTotalPages(bookingsRes.data.data.pagination.totalPages);
+          setTotalRecords(bookingsRes.data.pagination.total);
         } else if (bookingsRes.status === 403) {
           setError(bookingsRes.data?.message ?? "Not authorized to view bookings");
         }
-        const tripList = tripsRes.data?.data?.trips;
+        const tripList = tripsRes.data?.data?.trips ?? [];
         if (tripsRes.status === 200 && Array.isArray(tripList)) {
           setTrips(tripList.filter((t) => t.status === "SCHEDULED"));
         }
@@ -61,11 +72,11 @@ export function BookingsPage() {
         ),
       )
       .finally(() => setLoading(false));
-  };
+  }, [currentPage]);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +117,7 @@ export function BookingsPage() {
         setTripId("");
         fetchData();
       } else {
-        setError(res.data?.message ?? "Failed to create booking");
+        setError(formatApiError(res.data));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error");
@@ -121,7 +132,7 @@ export function BookingsPage() {
     if (res.status === 200) {
       fetchData();
     } else {
-      setError(res.data?.message ?? "Failed to cancel");
+      setError(formatApiError(res.data));
     }
   };
 
@@ -218,7 +229,7 @@ export function BookingsPage() {
       <div className="card">
         <div className="card-title">Your Bookings</div>
         {loading ? (
-          <div className="loading">Loading...</div>
+          <TableSkeleton />
         ) : bookings.length === 0 ? (
           <div className="empty-state">
             <p>No bookings yet</p>
@@ -271,6 +282,12 @@ export function BookingsPage() {
             </table>
           </div>
         )}
+        <Pagination
+          page={currentPage}
+          totalPages={totalPages}
+          total={totalRecords}
+          onPageChange={setCurrentPage}
+        />
       </div>
     </div>
   );

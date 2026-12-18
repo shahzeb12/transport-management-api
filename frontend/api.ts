@@ -147,4 +147,17 @@ export const api = {
     request<T>(path, { ...options, method: "DELETE" }),
 };
 
+export function formatApiError(payload: unknown): string {
+  const data = payload as
+    | { message?: string; errors?: { field: string; message: string }[] }
+    | null;
+
+  const message = data?.message ?? "Request failed";
+  const details = Array.isArray(data?.errors)
+    ? data!.errors.map((e) => `${e.field || "body"}: ${e.message}`).join("; ")
+    : "";
+
+  return details ? `${message} (${details})` : message;
+}
+
 export { setTokens, clearTokens, isLoggedIn, getAccessToken, getRefreshToken };

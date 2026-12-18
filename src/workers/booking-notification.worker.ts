@@ -5,6 +5,7 @@ import {
   type BookingConfirmationPayload,
 } from "../queues/booking-notification.queue";
 import { env } from "../config/env";
+import { createNotification } from "../modules/notifications/notification.service";
 
 export interface BookingConfirmationResult {
   delivered: boolean;
@@ -36,6 +37,23 @@ export async function processBookingConfirmation(
   // Delivery channel selection is deferred (future-roadmap.md §6.2);
   // the structured log stands in for the email/SMS provider call.
   console.log("[booking-notification]", JSON.stringify(message));
+
+  // Persist an in-app notification. Best-effort: the delivery log above is
+  // the primary channel, and a persistence failure must not fail the job
+  // (e.g. synthetic payloads in tests reference non-existent users).
+  try {
+    await createNotification({
+      userId: payload.passengerId,
+      title: message.subject,
+      body: message.body,
+      bookingId: payload.bookingId,
+    });
+  } catch (error) {
+    console.error(
+      "[booking-notification] failed to persist in-app notification:",
+      error instanceof Error ? error.message : String(error),
+    );
+  }
 
   return {
     delivered: payload.passengerEmail !== null,

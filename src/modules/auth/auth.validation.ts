@@ -22,3 +22,16 @@ export const logoutSchema = refreshTokenSchema;
 
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 export type LogoutInput = z.infer<typeof logoutSchema>;
+
+export const updateProfileSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+});
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: z.string().min(8).max(72),
+});
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

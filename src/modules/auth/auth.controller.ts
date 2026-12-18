@@ -8,9 +8,16 @@ import {
   loginSchema,
   refreshTokenSchema,
   logoutSchema,
+  updateProfileSchema,
+  changePasswordSchema,
 } from "./auth.validation";
 
-import { registerUser, loginUser } from "./auth.service";
+import {
+  registerUser,
+  loginUser,
+  updateProfile,
+  changePassword,
+} from "./auth.service";
 
 import {
   rotateRefreshToken,
@@ -591,4 +598,95 @@ export function createGetCurrentUserController(
 }
 
 export const getCurrentUserController = createGetCurrentUserController();
+
+export async function updateProfileController(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+) {
+  /*
+    #swagger.tags = ['Authentication']
+    #swagger.summary = 'Update my profile'
+    #swagger.description = 'Updates the display name of the authenticated user.'
+    #swagger.security = [{ bearerAuth: [] }]
+    #swagger.requestBody = {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            required: ["name"],
+            properties: {
+              name: { type: "string", minLength: 2, maxLength: 100, example: "John Doe" }
+            }
+          }
+        }
+      }
+    }
+    #swagger.responses[200] = { description: 'Profile updated successfully' }
+    #swagger.responses[400] = { description: 'Validation failed' }
+    #swagger.responses[401] = { description: 'Authentication required' }
+  */
+  try {
+    if (!req.user) {
+      throw new ApiError(401, "Authentication required");
+    }
+
+    const input = updateProfileSchema.parse(req.body);
+    const user = await updateProfile(req.user.userId, input);
+
+    return successResponse(res, {
+      message: "Profile updated successfully",
+      data: user,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function changePasswordController(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+) {
+  /*
+    #swagger.tags = ['Authentication']
+    #swagger.summary = 'Change my password'
+    #swagger.description = 'Changes the password of the authenticated user. All refresh tokens are revoked; other sessions must re-authenticate.'
+    #swagger.security = [{ bearerAuth: [] }]
+    #swagger.requestBody = {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            required: ["currentPassword", "newPassword"],
+            properties: {
+              currentPassword: { type: "string", example: "OldPassword123!" },
+              newPassword: { type: "string", minLength: 8, maxLength: 72, example: "NewPassword123!" }
+            }
+          }
+        }
+      }
+    }
+    #swagger.responses[200] = { description: 'Password changed successfully' }
+    #swagger.responses[400] = { description: 'Validation failed or password change unavailable' }
+    #swagger.responses[401] = { description: 'Authentication required or current password incorrect' }
+  */
+  try {
+    if (!req.user) {
+      throw new ApiError(401, "Authentication required");
+    }
+
+    const input = changePasswordSchema.parse(req.body);
+    await changePassword(req.user.userId, input);
+
+    return successResponse(res, {
+      message: "Password changed successfully. Please sign in again.",
+      data: null,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
 

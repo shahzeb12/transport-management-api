@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { api, clearTokens } from "../api";
+import { api, clearTokens, formatApiError } from "../api";
 import { useAuth } from "../app";
 
 export function GdprPage() {
@@ -18,7 +18,7 @@ export function GdprPage() {
         setExportData(JSON.stringify(res.data, null, 2));
         setMessage("Data exported successfully");
       } else {
-        setError(res.data?.message ?? "Export failed");
+        setError(formatApiError(res.data));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error");
@@ -58,7 +58,7 @@ export function GdprPage() {
           window.location.reload();
         }, 2000);
       } else {
-        setError(res.data?.message ?? "Anonymization failed");
+        setError(formatApiError(res.data));
       }
     } catch {
       setError("Network error");

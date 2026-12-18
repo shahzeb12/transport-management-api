@@ -2,7 +2,12 @@
 import { prisma } from "../../config/database";
 import { hashPassword, comparePassword } from "../../utils/password";
 import { ApiError } from "../../utils/api-error";
-import type { RegisterInput, LoginInput } from "./auth.validation";
+import type {
+  RegisterInput,
+  LoginInput,
+  UpdateProfileInput,
+  ChangePasswordInput,
+} from "./auth.validation";
 import { generateAccessToken } from "../../utils/jwt";
 import { issueRefreshToken } from "./refresh-token.service";
 
@@ -85,4 +90,63 @@ export async function registerUser(
   });
 
   return user;
+}
+
+export async function updateProfile(
+  userId: string,
+  input: UpdateProfileInput,
+  db: DatabaseClient = prisma,
+) {
+  const user = await db.user.findUnique({ where: { id: userId } });
+
+  if (!user || !user.isActive) {
+    throw new ApiError(404, "User not found");
+  }
+
+  return db.user.update({
+    where: { id: userId },
+    data: { name: input.name },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      companyId: true,
+    },
+  });
+}
+
+export async function changePassword(
+  userId: string,
+  input: ChangePasswordInput,
+  db: DatabaseClient = prisma,
+) {
+  const user = await db.user.findUnique({ where: { id: userId } });
+
+  if (!user || !user.isActive || !user.passwordHash) {
+    throw new ApiError(400, "Password change is not available for this account");
+  }
+
+  const isCurrentValid = await comparePassword(
+    input.currentPassword,
+    user.passwordHash,
+  );
+
+  if (!isCurrentValid) {
+    throw new ApiError(401, "Current password is incorrect");
+  }
+
+  const passwordHash = await hashPassword(input.newPassword);
+  const now = new Date();
+
+  await db.$transaction([
+    db.user.update({ where: { id: userId }, data: { passwordHash } }),
+    // Revoke all refresh tokens so other sessions must re-authenticate.
+    db.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: now },
+    }),
+  ]);
+
+  return { id: userId };
 }

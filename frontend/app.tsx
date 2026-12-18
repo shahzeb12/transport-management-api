@@ -8,6 +8,12 @@ import { DashboardPage } from "./pages/Dashboard";
 import { BookingsPage } from "./pages/Bookings";
 import { GdprPage } from "./pages/Gdpr";
 import { TripsPage } from "./pages/Trips";
+import { AuditLogPage } from "./pages/AuditLog";
+import { UsersPage } from "./pages/Users";
+import { VehiclesPage } from "./pages/Vehicles";
+import { DriversPage } from "./pages/Drivers";
+import { ProfilePage } from "./pages/Profile";
+import { NotificationsPage } from "./pages/Notifications";
 
 // Simple hash-based router
 function useRoute() {
@@ -103,6 +109,10 @@ function App() {
   }
 
   // Protected routes
+  const isAdmin =
+    user.role === "COMPANY_ADMIN" || user.role === "SUPER_ADMIN";
+  const isStaff = isAdmin || user.role === "DISPATCHER";
+
   let page: React.ReactNode;
   switch (route) {
     case "/bookings":
@@ -111,8 +121,26 @@ function App() {
     case "/gdpr":
       page = <GdprPage />;
       break;
+    case "/profile":
+      page = <ProfilePage />;
+      break;
+    case "/notifications":
+      page = <NotificationsPage />;
+      break;
     case "/trips":
       page = <TripsPage />;
+      break;
+    case "/users":
+      page = isAdmin ? <UsersPage /> : <DashboardPage />;
+      break;
+    case "/vehicles":
+      page = isStaff ? <VehiclesPage /> : <DashboardPage />;
+      break;
+    case "/drivers":
+      page = isStaff ? <DriversPage /> : <DashboardPage />;
+      break;
+    case "/audit":
+      page = isAdmin ? <AuditLogPage /> : <DashboardPage />;
       break;
     case "/login":
     case "/register":
