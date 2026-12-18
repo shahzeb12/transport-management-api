@@ -1,0 +1,136 @@
+const API_BASE = "http://localhost:3000/api/v1";
+
+interface ApiOptions {
+  method?: string;
+  body?: unknown;
+  headers?: Record<string, string>;
+  idempotencyKey?: string;
+}
+
+interface ApiResponse<T = unknown> {
+  status: number;
+  data: T;
+  headers: Headers;
+}
+
+function getAccessToken(): string | null {
+  return localStorage.getItem("accessToken");
+}
+
+function getRefreshToken(): string | null {
+  return localStorage.getItem("refreshToken");
+}
+
+function setTokens(access: string, refresh: string): void {
+  localStorage.setItem("accessToken", access);
+  localStorage.setItem("refreshToken", refresh);
+}
+
+function clearTokens(): void {
+  localStorage.removeItem("accessToken");
+  localStorage.removeItem("refreshToken");
+}
+
+function isLoggedIn(): boolean {
+  return getAccessToken() !== null;
+}
+
+async function tryRefresh(): Promise<boolean> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return false;
+
+  try {
+    const res = await fetch(`${API_BASE}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken }),
+    });
+
+    if (!res.ok) return false;
+
+    const body = await res.json();
+    const { accessToken, refreshToken: newRefresh } = body.data;
+    setTokens(accessToken, newRefresh);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function request<T = unknown>(
+  path: string,
+  options: ApiOptions = {},
+): Promise<ApiResponse<T>> {
+  const { method = "GET", body, headers = {}, idempotencyKey } = options;
+
+  const reqHeaders: Record<string, string> = {
+    ...headers,
+  };
+
+  if (body !== undefined) {
+    reqHeaders["Content-Type"] = "application/json";
+  }
+
+  const token = getAccessToken();
+  if (token) {
+    reqHeaders["Authorization"] = `Bearer ${token}`;
+  }
+
+  if (idempotencyKey) {
+    reqHeaders["Idempotency-Key"] = idempotencyKey;
+  }
+
+  let res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers: reqHeaders,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  // On 401, attempt one refresh and retry
+  if (res.status === 401 && token) {
+    const refreshed = await tryRefresh();
+    if (refreshed) {
+      const newToken = getAccessToken();
+      if (newToken) {
+        reqHeaders["Authorization"] = `Bearer ${newToken}`;
+        res = await fetch(`${API_BASE}${path}`, {
+          method,
+          headers: reqHeaders,
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+        });
+      }
+    } else {
+      clearTokens();
+      window.location.href = "/login";
+    }
+  }
+
+  let data: T;
+  try {
+    data = await res.json();
+  } catch {
+    data = null as T;
+  }
+
+  return {
+    status: res.status,
+    data,
+    headers: res.headers,
+  };
+}
+
+export const api = {
+  get: <T = unknown>(path: string, options?: Omit<ApiOptions, "method" | "body">) =>
+    request<T>(path, { ...options, method: "GET" }),
+
+  post: <T = unknown>(path: string, body?: unknown, options?: Omit<ApiOptions, "method" | "body">) =>
+    request<T>(path, { ...options, method: "POST", body }),
+
+  patch: <T = unknown>(path: string, body?: unknown, options?: Omit<ApiOptions, "method" | "body">) =>
+    request<T>(path, { ...options, method: "PATCH", body }),
+
+  delete: <T = unknown>(path: string, options?: Omit<ApiOptions, "method" | "body">) =>
+    request<T>(path, { ...options, method: "DELETE" }),
+};
+
+export { setTokens, clearTokens, isLoggedIn, getAccessToken, getRefreshToken };
