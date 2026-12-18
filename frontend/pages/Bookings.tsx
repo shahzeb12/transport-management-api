@@ -57,7 +57,7 @@ export function BookingsPage() {
         if (bookingsRes.status === 200 && Array.isArray(bookingList)) {
           setBookings(bookingList);
           setTotalPages(bookingsRes.data.data.pagination.totalPages);
-          setTotalRecords(bookingsRes.data.pagination.total);
+          setTotalRecords(bookingsRes.data.data.pagination.total);
         } else if (bookingsRes.status === 403) {
           setError(bookingsRes.data?.message ?? "Not authorized to view bookings");
         }
