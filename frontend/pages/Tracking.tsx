@@ -1,15 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import { api, formatApiError } from "../api";
-
-declare global {
-  interface Window {
-    google?: any;
-  }
-}
-
-interface AppConfig {
-  googleMapsApiKey?: string;
-}
 
 interface Vehicle {
   id: string;
@@ -21,56 +13,30 @@ interface Vehicle {
   lastLocationAt: string | null;
 }
 
-const DEFAULT_CENTER = { lat: 24.8607, lng: 67.0011 }; // Karachi
+const DEFAULT_CENTER: [number, number] = [24.8607, 67.0011]; // Karachi
 const POLL_MS = 5_000;
 
-let mapsPromise: Promise<void> | null = null;
-
-function loadGoogleMaps(apiKey: string): Promise<void> {
-  if (window.google?.maps) return Promise.resolve();
-  if (mapsPromise) return mapsPromise;
-
-  mapsPromise = new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}`;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
-      mapsPromise = null;
-      reject(new Error("Failed to load Google Maps"));
-    };
-    document.head.appendChild(script);
-  });
-
-  return mapsPromise;
-}
+const vehicleIcon = L.divIcon({
+  className: "",
+  html: '<div style="width:18px;height:18px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)"></div>',
+  iconSize: [18, 18],
+  iconAnchor: [9, 9],
+});
 
 export function TrackingPage() {
-  const [apiKey, setApiKey] = useState("");
-
   const mapContainer = useRef<HTMLDivElement | null>(null);
-  const mapInstance = useRef<any>(null);
-  const markers = useRef<Map<string, any>>(new Map());
-  const infoWindow = useRef<any>(null);
+  const mapInstance = useRef<L.Map | null>(null);
+  const markers = useRef<Map<string, L.Marker>>(new Map());
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [mapReady, setMapReady] = useState(false);
-  const [mapError, setMapError] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   const [selectedVehicle, setSelectedVehicle] = useState("");
-  const [lat, setLat] = useState(String(DEFAULT_CENTER.lat));
-  const [lng, setLng] = useState(String(DEFAULT_CENTER.lng));
+  const [lat, setLat] = useState(String(DEFAULT_CENTER[0]));
+  const [lng, setLng] = useState(String(DEFAULT_CENTER[1]));
   const [saving, setSaving] = useState(false);
-
-  // Load runtime config (Google Maps key) from the frontend server.
-  useEffect(() => {
-    fetch("/config.json")
-      .then((res) => res.json())
-      .then((config: AppConfig) => setApiKey(config.googleMapsApiKey ?? ""))
-      .catch(() => setApiKey(""));
-  }, []);
 
   const fetchVehicles = useCallback(() => {
     api
@@ -93,77 +59,60 @@ export function TrackingPage() {
     return () => clearInterval(timer);
   }, [fetchVehicles]);
 
-  // Initialize the map once the Google Maps script is available.
+  // Initialize the Leaflet map with OpenStreetMap tiles (free, no API key).
   useEffect(() => {
-    if (!apiKey) return;
-    let cancelled = false;
+    if (!mapContainer.current || mapInstance.current) return;
 
-    loadGoogleMaps(apiKey)
-      .then(() => {
-        if (cancelled || !mapContainer.current) return;
-        const g = window.google.maps;
-        mapInstance.current = new g.Map(mapContainer.current, {
-          center: DEFAULT_CENTER,
-          zoom: 12,
-          mapTypeControl: false,
-          streetViewControl: false,
-        });
-        infoWindow.current = new g.InfoWindow();
-        setMapReady(true);
-      })
-      .catch((err) =>
-        setMapError(err instanceof Error ? err.message : "Map failed to load"),
-      );
+    const map = L.map(mapContainer.current).setView(DEFAULT_CENTER, 12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+    }).addTo(map);
+
+    mapInstance.current = map;
+    setMapReady(true);
 
     return () => {
-      cancelled = true;
+      map.remove();
+      mapInstance.current = null;
     };
-  }, [apiKey]);
+  }, []);
 
   // Reconcile markers whenever vehicle data changes.
   useEffect(() => {
-    if (!mapReady || !window.google?.maps) return;
-    const g = window.google.maps;
+    if (!mapReady || !mapInstance.current) return;
+
     const seen = new Set<string>();
 
     for (const v of vehicles) {
       if (v.currentLat == null || v.currentLng == null) continue;
       seen.add(v.id);
 
-      const position = { lat: v.currentLat, lng: v.currentLng };
-      const existing = markers.current.get(v.id);
+      const position: [number, number] = [v.currentLat, v.currentLng];
+      const popupHtml =
+        `<div style="font-size:13px;line-height:1.5;color:#0f172a">` +
+        `<strong>${v.registrationNo}</strong><br/>` +
+        `Capacity: ${v.capacity} seats<br/>` +
+        `Last update: ${
+          v.lastLocationAt ? new Date(v.lastLocationAt).toLocaleTimeString() : "—"
+        }</div>`;
 
+      const existing = markers.current.get(v.id);
       if (existing) {
-        existing.setPosition(position);
+        existing.setLatLng(position);
+        existing.setPopupContent(popupHtml);
       } else {
-        const marker = new g.Marker({
-          map: mapInstance.current,
-          position,
-          title: v.registrationNo,
-        });
-        marker.addListener("click", () => {
-          infoWindow.current.setContent(
-            `<div style="color:#0f172a;font-family:sans-serif;font-size:13px;line-height:1.5">` +
-              `<strong>${v.registrationNo}</strong><br/>` +
-              `Capacity: ${v.capacity} seats<br/>` +
-              `Last update: ${
-                v.lastLocationAt
-                  ? new Date(v.lastLocationAt).toLocaleTimeString()
-                  : "—"
-              }</div>`,
-          );
-          infoWindow.current.open({
-            map: mapInstance.current,
-            anchor: marker,
-          });
-        });
+        const marker = L.marker(position, { icon: vehicleIcon })
+          .addTo(mapInstance.current)
+          .bindPopup(popupHtml);
         markers.current.set(v.id, marker);
       }
     }
 
     for (const [id, marker] of markers.current) {
       if (!seen.has(id)) {
-        marker.setMap(null);
+        marker.remove();
         markers.current.delete(id);
       }
     }
@@ -226,20 +175,9 @@ export function TrackingPage() {
       {error && <div className="alert alert-error">{error}</div>}
       {message && <div className="alert alert-success">{message}</div>}
 
-      {!apiKey && (
-        <div className="alert alert-info">
-          Map disabled: set <code>GOOGLE_MAPS_API_KEY</code> in your{" "}
-          <code>.env</code> file and restart the frontend to enable Google Maps.
-          Location updates still work below.
-        </div>
-      )}
-      {mapError && <div className="alert alert-error">{mapError}</div>}
-
-      {apiKey && (
-        <div className="card" style={{ padding: 12 }}>
-          <div ref={mapContainer} className="map-container" />
-        </div>
-      )}
+      <div className="card" style={{ padding: 12 }}>
+        <div ref={mapContainer} className="map-container" />
+      </div>
 
       <div className="grid-2">
         <div className="card">
