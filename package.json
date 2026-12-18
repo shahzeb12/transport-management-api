@@ -7,6 +7,7 @@
     "build": "tsc",
     "start": "bun src/server.ts",
     "frontend": "bun --hot frontend/server.ts",
+    "idp": "bun tools/dev-idp.ts",
     "test": "bun test",
     "test:integration": "bun --env-file=.env.test test tests/integration",
     "postinstall": "prisma skills sync || exit 0"
@@ -46,6 +47,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/supertest": "^7.2.1",
     "@types/swagger-ui-express": "^4.1.8",
+    "oidc-provider": "^9.16.1",
     "openapi-types": "^12.1.3",
     "prisma": "7",
     "supertest": "^7.3.2",

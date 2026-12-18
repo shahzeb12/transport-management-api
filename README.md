@@ -85,6 +85,22 @@ This API provides a centralized backend for those workflows. It supports multipl
 - External identities are stored in `external_identities`; existing local accounts are never auto-linked by email.
 - The demo frontend shows "Sign in with SSO" when configured and handles the provider redirect.
 
+Local SSO demo (no Keycloak required):
+
+```bash
+bun run idp        # dev OIDC provider on http://localhost:8080
+```
+
+Configure in the frontend of your `.env`:
+
+```env
+OIDC_ISSUER="http://localhost:8080"
+OIDC_CLIENT_ID="transport-web"
+OIDC_REDIRECT_URI="http://localhost:3001"
+```
+
+Then open `http://localhost:3001`, choose "Sign in with SSO", and sign in as the account `demo` (the dev provider issues `demo@example.com`). The dev IdP is for local testing only (`tools/dev-idp.ts`) and must never be used in production.
+
 ### Demo Frontend
 - React single-page app served by a second Bun server (`bun run frontend`, port 3001) using Bun HTML imports.
 - Pages: Login/Register, Dashboard, Bookings (with `Idempotency-Key`), Trips, Notifications, Profile, GDPR, and admin views (Users, Vehicles, Drivers, Audit Log).
