@@ -35,10 +35,16 @@ flowchart TB
 
         App["Express 5 Application<br/>Request Middleware · API Routing"]
 
+        subgraph Middleware["Shared Middleware"]
+            direction LR
+            Audit["Audit Logging"]
+            Idem["Idempotency"]
+        end
+
         subgraph Modules["Business Modules"]
             direction LR
             Auth["Authentication"]
-            Users["User Management"]
+            Users["User Management<br/>GDPR"]
             Fleet["Fleet Management<br/>Vehicles · Drivers"]
             Trips["Trip Scheduling"]
             Bookings["Passenger Bookings"]
@@ -47,19 +53,23 @@ flowchart TB
         Security["Shared Security Controls<br/>JWT Authentication · RBAC · Tenant 
 Isolation"]
 
-        App --> Modules
+        App --> Middleware
+        Middleware --> Modules
         Modules --> Security
     end
 
     subgraph Infrastructure["Infrastructure & Data"]
         direction LR
         PostgreSQL[("PostgreSQL<br/>Prisma 7")]
-        Redis[("Redis<br/>Rate Limiting")]
+        Redis[("Redis<br/>Rate Limiting · Idempotency Locks")]
+        BullMQ["BullMQ Worker<br/>Booking Notifications"]
     end
 
     Client --> App
     Security --> PostgreSQL
     Auth --> Redis
+    Idem --> Redis
+    Bookings --> BullMQ
 ```
 
 ### Architecture Summary
@@ -68,16 +78,22 @@ Isolation"]
 |---|---|
 | API Layer | Handles incoming HTTP requests and routes them to application 
 modules |
+| Audit Middleware | Records every mutating request (success and failure) to the 
+`audit_logs` table |
+| Idempotency Middleware | Enforces `Idempotency-Key` semantics on booking 
+creation using Redis-backed locks |
 | Authentication | Registration, login, current-user lookup, refresh, and logout 
 |
-| User Management | User-related operations and access control |
+| User Management | User-related operations, access control, and GDPR data 
+rights |
 | Fleet Management | Vehicle and driver management |
 | Trip Scheduling | Trip creation, updates, scheduling, and retrieval |
 | Passenger Bookings | Booking creation, retrieval, and cancellation |
 | Security | JWT authentication, RBAC, and company-level tenant isolation |
 | PostgreSQL | Primary relational database |
 | Prisma | Database access and ORM |
-| Redis | Authentication rate limiting |
+| Redis | Authentication rate limiting and idempotency locks |
+| BullMQ Worker | Asynchronous booking confirmation notification jobs |
 
 ---
 
@@ -115,35 +131,42 @@ Global middleware is registered in this order:
 ```mermaid
 flowchart TD
     Client["API Client"]
-    Middleware["Global Express Middleware"]
+    Middleware["Global Express Middleware<br/>Request ID · Logging · Audit"]
     Router["API Route"]
     Auth["Authentication Middleware"]
     Role["Role Authorization"]
+    Idem["Idempotency Middleware<br/>(POST /bookings only)"]
     Controller["Controller"]
     Service["Business Service"]
     Database[("PostgreSQL")]
     Response["HTTP Response"]
     Error["Central Error Handling"]
+    AuditWrite["Audit Log Write<br/>(on finish)"]
 
     Client --> Middleware
     Middleware --> Router
     Router --> Auth
     Auth --> Role
-    Role --> Controller
+    Role --> Idem
+    Idem --> Controller
     Controller --> Service
     Service --> Database
     Database --> Service
     Service --> Controller
     Controller --> Response
 
+    Middleware -. "mutating request" .-> AuditWrite
     Auth -. "Authentication failure" .-> Error
     Role -. "Authorization failure" .-> Error
+    Idem -. "Idempotency conflict" .-> Error
     Service -. "Application error" .-> Error
 ```
 
 Note: Authentication and role authorization are applied to protected routes. 
 Public routes, such as registration and login, do not use the same route-level 
-authentication flow.
+authentication flow. The audit middleware records every mutating request 
+(POST/PUT/PATCH/DELETE), including failed ones, asynchronously on response 
+finish. The idempotency middleware is applied only to `POST /api/v1/bookings`.
 
 ---
 
@@ -189,8 +212,24 @@ Responsibilities:
 
 - User-related administrative access
 - Role-based access to user listing
+- GDPR data export
+- Account anonymization (GDPR erasure)
 
-The reviewed routes restrict access to `SUPER_ADMIN` and `COMPANY_ADMIN`.
+The reviewed routes restrict access to `SUPER_ADMIN` and `COMPANY_ADMIN` for 
+user listing. GDPR self-service endpoints are available to any authenticated 
+user.
+
+GDPR endpoints:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/users/me/export` | Export the authenticated user's personal 
+data |
+| DELETE | `/api/v1/users/me` | Anonymize the authenticated account |
+
+Anonymization strips name, email, and password hash, revokes all refresh 
+tokens, clears linked driver license data, and deactivates the account while 
+retaining bookings for operational integrity.
 
 ### 4.3 Fleet Management Module
 
@@ -277,12 +316,50 @@ Responsibilities:
 - Duplicate active booking prevention
 - Company-scoped trip access
 - Booking concurrency protection
+- Idempotent booking creation via `Idempotency-Key` header
+- Enqueue of booking confirmation notification job
 
 Booking creation runs inside a database transaction and locks the corresponding 
 trip row before checking available capacity.
 
 This prevents concurrent booking requests from overselling seats under the 
 implemented locking strategy.
+
+After a successful booking commit, a notification job is enqueued on the 
+BullMQ queue. The job is processed asynchronously by a worker that currently 
+emits a structured log; the delivery channel (email/SMS) is deferred.
+
+### 4.7 Audit Logging Middleware
+
+Location:
+
+`src/middleware/audit.middleware.ts`
+
+Responsibilities:
+
+- Record every mutating request (POST/PUT/PATCH/DELETE) to the `audit_logs` 
+table
+- Capture actor ID, role, company ID, entity type, entity ID, status code, and 
+request ID
+- Derive entity data from the request URL so that both successful and failed 
+mutations are captured correctly
+- Failures are logged best-effort without interrupting the request response
+
+### 4.8 Idempotency Middleware
+
+Location:
+
+`src/middleware/idempotency.middleware.ts`
+
+Responsibilities:
+
+- Validate `Idempotency-Key` header format (UUID)
+- Scope keys to the authenticated user
+- Acquire a Redis-backed lock before processing the request
+- Replay the original response for duplicate requests (with 
+`Idempotency-Replayed: true` header)
+- Release the lock on failure so the client can retry
+- Return `409 Conflict` while an identical request is in progress
 
 ---
 
@@ -537,7 +614,24 @@ Responsibilities include:
 ### Redis
 
 Redis supports distributed authentication rate limiting through 
-`rate-limit-redis`.
+`rate-limit-redis`, and idempotency lock management through the idempotency 
+middleware.
+
+### BullMQ
+
+BullMQ provides asynchronous background job processing for booking 
+confirmation notifications.
+
+| Property | Implementation |
+|---|---|
+| Queue | `booking-notification` |
+| Job ID pattern | `booking-confirmation-{bookingId}` (colon-free) |
+| Attempts | 3 |
+| Backoff | Exponential, 1000 ms base |
+| Offline queue | Disabled (`enableOfflineQueue: false`) |
+
+The worker is started and gracefully shut down alongside the HTTP server in 
+`src/server.ts`.
 
 ### Infrastructure Overview
 
@@ -547,15 +641,24 @@ flowchart TB
 
     Prisma["Prisma 7<br/>PrismaPg Adapter"]
     RateLimit["Rate Limit Middleware<br/>express-rate-limit"]
+    IdemMw["Idempotency Middleware<br/>Redis Locks"]
+    AuditMw["Audit Middleware<br/>audit_logs Table"]
+    BullMQWorker["BullMQ Worker<br/>Booking Notifications"]
 
     PostgreSQL[("PostgreSQL")]
     Redis[("Redis")]
 
     App --> Prisma
     App --> RateLimit
+    App --> IdemMw
+    App --> AuditMw
+    App --> BullMQWorker
 
     Prisma --> PostgreSQL
     RateLimit --> Redis
+    IdemMw --> Redis
+    AuditMw --> PostgreSQL
+    BullMQWorker --> Redis
 ```
 
 ---
@@ -570,9 +673,10 @@ Before accepting HTTP requests, the application:
 
 1. Checks the PostgreSQL connection.
 2. Connects to Redis.
-3. Imports the Express application.
-4. Creates the HTTP server.
-5. Starts listening on the configured port.
+3. Starts the booking notification BullMQ worker.
+4. Imports the Express application.
+5. Creates the HTTP server.
+6. Starts listening on the configured port.
 
 The server listens on `0.0.0.0`.
 
@@ -586,9 +690,10 @@ The application handles:
 During shutdown:
 
 1. The HTTP server stops accepting new connections.
-2. Prisma disconnects from PostgreSQL.
-3. Redis is closed.
-4. The process exits.
+2. The BullMQ worker is closed gracefully.
+3. Prisma disconnects from PostgreSQL.
+4. Redis is closed.
+5. The process exits.
 
 Startup failures also trigger database and Redis cleanup attempts.
 
@@ -605,6 +710,7 @@ Startup failures also trigger database and Redis cleanup attempts.
 | ORM | Prisma 7 |
 | PostgreSQL Adapter | PrismaPg |
 | Cache / Rate Limiting Store | Redis |
+| Background Jobs | BullMQ |
 | Authentication | JWT |
 | Password Hashing | bcryptjs |
 | Validation | Zod |
@@ -630,6 +736,9 @@ Modular monolith.
 - Centralized database access through Prisma
 - PostgreSQL transactions for critical business operations
 - Redis-backed authentication rate limiting
+- Redis-backed idempotency locks for booking creation
+- Audit logging of all mutating requests (success and failure)
+- Asynchronous background job processing via BullMQ
 - Environment-based configuration
 - Centralized error handling
 - API versioning through `/api/v1`
@@ -644,7 +753,6 @@ The architecture should not be interpreted as:
 - A microservices deployment
 - A production-hosted commercial service
 - A distributed caching architecture
-- A fully implemented background-job processing system
 - A production-scale infrastructure deployment
 
 The diagram describes the implemented logical application structure rather than a 
@@ -667,6 +775,10 @@ Its key engineering areas include:
 - Redis-backed rate limiting
 - Transactional booking operations
 - PostgreSQL row-level locking
+- Idempotent booking creation via `Idempotency-Key`
+- Audit logging of all mutating requests
+- Asynchronous booking notification jobs via BullMQ
+- GDPR data export and account anonymization
 - Driver and vehicle schedule validation
 - Company-scoped data access
 - Centralized application error handling
