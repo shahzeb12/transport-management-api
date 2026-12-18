@@ -7,6 +7,7 @@ import {
   getDriversQuerySchema,
   updateDriverSchema
 } from "./driver.validation";
+import { successResponse } from "../../utils/api-response";
 
 export async function getDriversController(
   req: AuthenticatedRequest,
@@ -20,7 +21,10 @@ export async function getDriversController(
       companyId: req.user!.companyId,
     });
 
-    res.status(200).json(result);
+    return successResponse(res, {
+      message: "Drivers retrieved successfully",
+      data: result,
+    });
   } catch (error) {
     next(error);
   }
@@ -38,10 +42,14 @@ export async function createDriverController(
       companyId: req.user!.companyId,
     });
 
-    res.status(201).json({
-      message: "Driver created successfully",
-      driver,
-    });
+    return successResponse(
+      res,
+      {
+        message: "Driver created successfully",
+        data: driver,
+      },
+      201
+    );
   } catch (error) {
     next(error);
   }
@@ -61,9 +69,9 @@ export async function updateDriverController(
       { companyId: req.user!.companyId }
     );
 
-    res.status(200).json({
+    return successResponse(res, {
       message: "Driver updated successfully",
-      driver,
+      data: driver,
     });
   } catch (error) {
     next(error);
@@ -81,9 +89,11 @@ export async function getDriverByIdController(
       { companyId: req.user!.companyId }
     );
 
-    res.status(200).json({ driver });
+    return successResponse(res, {
+      message: "Driver retrieved successfully",
+      data: driver,
+    });
   } catch (error) {
     next(error);
   }
 }
-
