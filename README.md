@@ -66,6 +66,17 @@ This API provides a centralized backend for those workflows. It supports multipl
 - Every mutating request (POST/PUT/PATCH/DELETE) is recorded in an `audit_logs` table.
 - Captures actor, role, company, entity type/id, status code, and request ID.
 - Failed mutations are recorded alongside successful ones for security review.
+- Admin-only listing API with filters: method, status class (2xx/4xx/5xx), entity type, and text search.
+
+### In-App Notifications
+- Booking confirmations processed by the BullMQ worker are persisted per passenger.
+- `GET /api/v1/notifications` lists own notifications with an unread count.
+- Mark one (`PATCH /:id/read`) or all (`PATCH /read-all`) as read.
+
+### Demo Frontend
+- React single-page app served by a second Bun server (`bun run frontend`, port 3001) using Bun HTML imports.
+- Pages: Login/Register, Dashboard, Bookings (with `Idempotency-Key`), Trips, Notifications, Profile, GDPR, and admin views (Users, Vehicles, Drivers, Audit Log).
+- Dark/light theme toggle, paginated tables, and loading skeletons.
 
 ## Engineering Highlights
 
@@ -262,6 +273,8 @@ API base path:
 | Drivers | `/api/v1/drivers` |
 | Trips | `/api/v1/trips` |
 | Bookings | `/api/v1/bookings` |
+| Notifications | `/api/v1/notifications` |
+| Audit Logs | `/api/v1/audit-logs` |
 
 ### Authentication Endpoints
 
@@ -272,6 +285,8 @@ API base path:
 | GET | `/api/v1/auth/me` | Retrieve the authenticated user |
 | POST | `/api/v1/auth/refresh` | Rotate a refresh token |
 | POST | `/api/v1/auth/logout` | Revoke a refresh token |
+| PATCH | `/api/v1/auth/profile` | Update display name |
+| PATCH | `/api/v1/auth/password` | Change password (revokes all sessions) |
 
 ### User and GDPR Endpoints
 
