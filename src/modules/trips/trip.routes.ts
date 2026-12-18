@@ -16,7 +16,7 @@ router.use(authenticate);
 
 router.get(
   "/",
-  authorize("COMPANY_ADMIN", "DISPATCHER"),
+  authorize("COMPANY_ADMIN", "DISPATCHER", "PASSENGER"),
   getTripsController
 );
 

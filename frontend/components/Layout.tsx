@@ -1,22 +1,43 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { useAuth } from "../app";
 
 interface Props {
   children: React.ReactNode;
 }
 
+const NAV_ITEMS = [
+  { path: "/", label: "Dashboard" },
+  { path: "/bookings", label: "Bookings" },
+  { path: "/trips", label: "Trips" },
+  { path: "/gdpr", label: "GDPR" },
+];
+
 export function Layout({ children }: Props) {
   const { user, logout } = useAuth();
+  const [route, setRoute] = useState(
+    window.location.hash.slice(1) || "/",
+  );
+
+  useEffect(() => {
+    const onHash = () => setRoute(window.location.hash.slice(1) || "/");
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   return (
     <div className="app">
       <aside className="sidebar">
         <div className="sidebar-logo">TMA</div>
         <nav className="sidebar-nav">
-          <a href="#/" className="active">Dashboard</a>
-          <a href="#/bookings">Bookings</a>
-          <a href="#/trips">Trips</a>
-          <a href="#/gdpr">GDPR</a>
+          {NAV_ITEMS.map((item) => (
+            <a
+              key={item.path}
+              href={`#${item.path}`}
+              className={route === item.path ? "active" : ""}
+            >
+              {item.label}
+            </a>
+          ))}
         </nav>
         <div className="sidebar-footer">
           <div>{user?.name ?? user?.email}</div>

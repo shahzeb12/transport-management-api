@@ -59,7 +59,7 @@ function App() {
     }
     clearTokens();
     setUser(null);
-    window.location.hash = "/login";
+    window.location.reload();
   };
 
   useEffect(() => {

@@ -101,7 +101,8 @@ async function request<T = unknown>(
       }
     } else {
       clearTokens();
-      window.location.href = "/login";
+      window.location.hash = "/login";
+      window.location.reload();
     }
   }
 

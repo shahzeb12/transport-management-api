@@ -23,7 +23,7 @@ export function LoginPage() {
         const { accessToken, refreshToken, user } = res.data.data;
         setTokens(accessToken, refreshToken);
         setUser(user);
-        window.location.hash = "/";
+        window.location.reload();
       } else {
         setError(res.data?.message ?? "Login failed");
       }

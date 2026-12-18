@@ -55,7 +55,7 @@ export function GdprPage() {
         setTimeout(() => {
           clearTokens();
           setUser(null);
-          window.location.hash = "/login";
+          window.location.reload();
         }, 2000);
       } else {
         setError(res.data?.message ?? "Anonymization failed");

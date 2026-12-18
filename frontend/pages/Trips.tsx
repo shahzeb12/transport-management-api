@@ -8,8 +8,6 @@ interface Trip {
   departureAt: string;
   arrivalAt: string;
   status: string;
-  driverId: string;
-  vehicleId: string;
 }
 
 export function TripsPage() {
@@ -19,10 +17,10 @@ export function TripsPage() {
 
   useEffect(() => {
     api
-      .get<{ data: Trip[] }>("/trips")
+      .get<{ data: { trips: Trip[] } }>("/trips")
       .then((res) => {
-        if (res.status === 200 && Array.isArray(res.data?.data)) {
-          setTrips(res.data.data);
+        if (res.status === 200 && Array.isArray(res.data?.data?.trips)) {
+          setTrips(res.data.data.trips);
         } else {
           setError(res.data?.message ?? "Failed to load trips");
         }
