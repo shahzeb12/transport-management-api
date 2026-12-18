@@ -73,6 +73,12 @@ This API provides a centralized backend for those workflows. It supports multipl
 - `GET /api/v1/notifications` lists own notifications with an unread count.
 - Mark one (`PATCH /:id/read`) or all (`PATCH /read-all`) as read.
 
+### Live Vehicle Tracking
+- Vehicles store their latest GPS coordinates (`currentLat`, `currentLng`, `lastLocationAt`).
+- `PATCH /api/v1/vehicles/:id/location` records a position (company-scoped; admins, dispatchers, drivers).
+- The demo frontend renders vehicles on a Google Map and polls positions every 5 seconds.
+- Set `GOOGLE_MAPS_API_KEY` in `.env` to enable the map; without it, location updates still work and the page explains how to enable the map.
+
 ### Demo Frontend
 - React single-page app served by a second Bun server (`bun run frontend`, port 3001) using Bun HTML imports.
 - Pages: Login/Register, Dashboard, Bookings (with `Idempotency-Key`), Trips, Notifications, Profile, GDPR, and admin views (Users, Vehicles, Drivers, Audit Log).

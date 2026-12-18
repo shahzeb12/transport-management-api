@@ -3,12 +3,14 @@ import {
   getVehiclesQuerySchema,
   createVehicleSchema,
   updateVehicleSchema,
+  updateVehicleLocationSchema,
 } from "./vehicle.validation";
 import {
   getVehicles,
   createVehicle,
   updateVehicle,
   getVehicleById,
+  updateVehicleLocation,
 } from "./vehicle.service";
 import { AuthenticatedRequest } from "../../middleware/auth.middleware";
 import { successResponse } from "../../utils/api-response";
@@ -208,6 +210,66 @@ export async function getVehicleByIdController(
 
     return successResponse(res, {
       message: "Vehicle retrieved successfully",
+      data: vehicle,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function updateVehicleLocationController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  /*
+    #swagger.tags = ['Vehicles']
+    #swagger.summary = 'Update vehicle location'
+    #swagger.description = 'Records the current GPS coordinates of a vehicle for live tracking.'
+    #swagger.security = [{ "bearerAuth": [] }]
+    #swagger.parameters['id'] = {
+      in: 'path',
+      required: true,
+      type: 'string',
+      format: 'uuid'
+    }
+    #swagger.requestBody = {
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            required: ["lat", "lng"],
+            properties: {
+              lat: { type: "number", minimum: -90, maximum: 90, example: 24.8607 },
+              lng: { type: "number", minimum: -180, maximum: 180, example: 67.0011 }
+            }
+          }
+        }
+      }
+    }
+    #swagger.responses[200] = { description: 'Vehicle location updated successfully' }
+    #swagger.responses[404] = { description: 'Vehicle not found' }
+  */
+
+  try {
+    const input = updateVehicleLocationSchema.parse(req.body);
+    const authenticatedReq = req as AuthenticatedRequest;
+
+    if (!authenticatedReq.user) {
+      throw new Error("Authenticated user context is missing");
+    }
+
+    const vehicle = await updateVehicleLocation(
+      req.params.id as string,
+      input,
+      {
+        companyId: authenticatedReq.user.companyId,
+      }
+    );
+
+    return successResponse(res, {
+      message: "Vehicle location updated successfully",
       data: vehicle,
     });
   } catch (error) {

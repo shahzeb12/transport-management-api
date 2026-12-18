@@ -14,6 +14,7 @@ import { VehiclesPage } from "./pages/Vehicles";
 import { DriversPage } from "./pages/Drivers";
 import { ProfilePage } from "./pages/Profile";
 import { NotificationsPage } from "./pages/Notifications";
+import { TrackingPage } from "./pages/Tracking";
 
 // Simple hash-based router
 function useRoute() {
@@ -135,6 +136,9 @@ function App() {
       break;
     case "/vehicles":
       page = isStaff ? <VehiclesPage /> : <DashboardPage />;
+      break;
+    case "/tracking":
+      page = isStaff ? <TrackingPage /> : <DashboardPage />;
       break;
     case "/drivers":
       page = isStaff ? <DriversPage /> : <DashboardPage />;

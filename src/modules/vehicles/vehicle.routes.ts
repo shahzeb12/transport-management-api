@@ -6,6 +6,7 @@ import {
   getVehiclesController,
   updateVehicleController,
   getVehicleByIdController,
+  updateVehicleLocationController,
 } from "./vehicle.controller";
 
 const router = Router();
@@ -23,6 +24,12 @@ router.patch(
   authenticate,
   authorize("COMPANY_ADMIN", "DISPATCHER"),
   updateVehicleController
+);
+router.patch(
+  "/:id/location",
+  authenticate,
+  authorize("COMPANY_ADMIN", "DISPATCHER", "DRIVER"),
+  updateVehicleLocationController
 );
 
 export default router;

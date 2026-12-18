@@ -7,6 +7,9 @@ model Vehicle {
   year           Int?
   capacity       Int
   isActive       Boolean  @default(true)
+  currentLat     Float?
+  currentLng     Float?
+  lastLocationAt DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

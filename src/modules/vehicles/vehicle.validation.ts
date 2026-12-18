@@ -43,3 +43,12 @@ export const updateVehicleSchema = z
 
 export type UpdateVehicleInput = z.infer<typeof updateVehicleSchema>;
 
+export const updateVehicleLocationSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+export type UpdateVehicleLocationInput = z.infer<
+  typeof updateVehicleLocationSchema
+>;
+

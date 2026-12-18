@@ -180,6 +180,39 @@ export async function updateVehicle(
 
 }
 
+export async function updateVehicleLocation(
+  vehicleId: string,
+  input: { lat: number; lng: number },
+  currentUser: {
+    companyId: string | null;
+  },
+  db: PrismaClient = prisma
+) {
+  if (!currentUser.companyId) {
+    throw new ApiError(403, "You are not assigned to a company");
+  }
+
+  const vehicle = await db.vehicle.findFirst({
+    where: {
+      id: vehicleId,
+      companyId: currentUser.companyId,
+    },
+  });
+
+  if (!vehicle) {
+    throw new ApiError(404, "Vehicle not found");
+  }
+
+  return db.vehicle.update({
+    where: { id: vehicleId },
+    data: {
+      currentLat: input.lat,
+      currentLng: input.lng,
+      lastLocationAt: new Date(),
+    },
+  });
+}
+
 export async function getVehicleById(
   vehicleId: string,
   currentUser: {

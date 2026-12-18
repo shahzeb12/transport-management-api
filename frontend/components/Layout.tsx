@@ -17,6 +17,7 @@ const NAV_ITEMS = [
 const STAFF_NAV_ITEMS = [
   { path: "/vehicles", label: "Vehicles" },
   { path: "/drivers", label: "Drivers" },
+  { path: "/tracking", label: "Live Tracking" },
 ];
 
 const ADMIN_NAV_ITEMS = [
