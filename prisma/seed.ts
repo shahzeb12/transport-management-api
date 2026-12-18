@@ -10,6 +10,9 @@ const adapter = new PrismaPg({
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
+   if (env.NODE_ENV === "production") {
+    throw new Error("Database seeding is disabled in production.");
+  }
   await runSeeders(prisma);
 }
 

@@ -1,13 +1,18 @@
-import { prisma } from "../../config/database";
-import { hashPassword } from "../../utils/password";
-import { ApiError } from "../../utils/api-error";
-import type { RegisterInput } from "./auth.validation";
-import { comparePassword } from "../../utils/password";
-import { generateAccessToken } from "../../utils/jwt";
-import type { LoginInput } from "./auth.validation";
 
-export async function loginUser(input: LoginInput) {
-  const user = await prisma.user.findUnique({
+import { prisma } from "../../config/database";
+import { hashPassword, comparePassword } from "../../utils/password";
+import { ApiError } from "../../utils/api-error";
+import type { RegisterInput, LoginInput } from "./auth.validation";
+import { generateAccessToken } from "../../utils/jwt";
+import { issueRefreshToken } from "./refresh-token.service";
+
+type DatabaseClient = typeof prisma;
+
+export async function loginUser(
+  input: LoginInput,
+  db: DatabaseClient = prisma,
+) {
+  const user = await db.user.findUnique({
     where: {
       email: input.email,
     },
@@ -19,7 +24,7 @@ export async function loginUser(input: LoginInput) {
 
   const isPasswordValid = await comparePassword(
     input.password,
-    user.passwordHash
+    user.passwordHash,
   );
 
   if (!isPasswordValid) {
@@ -32,8 +37,11 @@ export async function loginUser(input: LoginInput) {
     companyId: user.companyId,
   });
 
+  const refreshToken = await issueRefreshToken(user.id, db);
+
   return {
     accessToken,
+    refreshToken,
     user: {
       id: user.id,
       name: user.name,
@@ -44,8 +52,11 @@ export async function loginUser(input: LoginInput) {
   };
 }
 
-export async function registerUser(input: RegisterInput) {
-  const existingUser = await prisma.user.findUnique({
+export async function registerUser(
+  input: RegisterInput,
+  db: DatabaseClient = prisma,
+) {
+  const existingUser = await db.user.findUnique({
     where: {
       email: input.email,
     },
@@ -57,7 +68,7 @@ export async function registerUser(input: RegisterInput) {
 
   const passwordHash = await hashPassword(input.password);
 
-  const user = await prisma.user.create({
+  const user = await db.user.create({
     data: {
       name: input.name,
       email: input.email,

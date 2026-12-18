@@ -12,6 +12,7 @@ model User {
   driver   Driver?
   company  Company?  @relation(fields: [companyId], references: [id], onDelete: Restrict)
   bookings Booking[]
+  refreshTokens RefreshToken[]
 
   @@index([companyId])
   @@map("users")

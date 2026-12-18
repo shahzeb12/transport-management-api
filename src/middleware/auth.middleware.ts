@@ -2,6 +2,7 @@ import { prisma } from "../config/database";
 import { Request, Response, NextFunction } from "express";
 import { verifyAccessToken } from "../utils/jwt";
 import { ApiError } from "../utils/api-error";
+type DatabaseClient = typeof prisma;
 
 export interface AuthenticatedRequest extends Request {
   user?: {
@@ -11,11 +12,12 @@ export interface AuthenticatedRequest extends Request {
   };
 }
 
-export async function authenticate(
-  req: AuthenticatedRequest,
-  _res: Response,
-  next: NextFunction
-) {
+export function createAuthenticate(db: DatabaseClient = prisma) {
+  return async function authenticate(
+    req: AuthenticatedRequest,
+    _res: Response,
+    next: NextFunction
+  ) {
   const authHeader = req.headers.authorization;
 
 if (!authHeader) {
@@ -41,7 +43,7 @@ if (
   }
 
   try {
-    const currentUser = await prisma.user.findUnique({
+    const currentUser = await db.user.findUnique({
       where: { id: tokenPayload.userId },
       select: {
         id: true,
@@ -66,3 +68,6 @@ if (
     return next(error);
   }
 }
+}
+
+export const authenticate = createAuthenticate();

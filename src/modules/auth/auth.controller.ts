@@ -1,7 +1,23 @@
+import { prisma } from "../../config/database";
+import { ApiError } from "../../utils/api-error";
+import { AuthenticatedRequest } from "../../middleware/auth.middleware";
 import { Request, Response, NextFunction } from "express";
 import { successResponse } from "../../utils/api-response";
-import { registerSchema, loginSchema } from "./auth.validation";
+import {
+  registerSchema,
+  loginSchema,
+  refreshTokenSchema,
+  logoutSchema,
+} from "./auth.validation";
+
 import { registerUser, loginUser } from "./auth.service";
+
+import {
+  rotateRefreshToken,
+  revokeRefreshToken,
+} from "./refresh-token.service";
+
+type DatabaseClient = typeof prisma;
 
 export async function loginController(
   req: Request,
@@ -340,3 +356,207 @@ export async function registerController(
     next(error);
   }
 }
+
+
+
+export async function refreshTokenController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+/*
+  #swagger.tags = ['Authentication']
+  #swagger.summary = 'Refresh access token'
+  #swagger.description = 'Rotates a refresh token and returns a new access token and refresh token. The previous refresh token is invalidated.'
+
+  #swagger.requestBody = {
+    required: true,
+    content: {
+      "application/json": {
+        schema: {
+          type: "object",
+          required: ["refreshToken"],
+          properties: {
+            refreshToken: {
+              type: "string",
+              example: "your-refresh-token"
+            }
+          }
+        }
+      }
+    }
+  }
+
+  #swagger.responses[200] = {
+    description: 'Tokens refreshed successfully',
+    content: {
+      'application/json': {
+        schema: {
+          type: 'object',
+          properties: {
+            success: { type: 'boolean', example: true },
+            message: {
+              type: 'string',
+              example: 'Token refreshed successfully'
+            },
+            data: {
+              type: 'object',
+              properties: {
+                accessToken: { type: 'string' },
+                refreshToken: { type: 'string' }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  #swagger.responses[400] = {
+    description: 'Invalid request body'
+  }
+
+  #swagger.responses[401] = {
+    description: 'Invalid, expired, revoked, or reused refresh token'
+  }
+
+  #swagger.responses[500] = {
+    description: 'Internal server error'
+  }
+
+  #swagger.security = []
+*/
+  try {
+    const input = refreshTokenSchema.parse(req.body);
+    const result = await rotateRefreshToken(input.refreshToken);
+
+    return successResponse(res, {
+      message: "Token refreshed successfully",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+
+export async function logoutController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+/*
+  #swagger.tags = ['Authentication']
+  #swagger.summary = 'Log out a user'
+  #swagger.description = 'Revokes the supplied refresh token. Other active sessions remain valid.'
+
+  #swagger.requestBody = {
+    required: true,
+    content: {
+      "application/json": {
+        schema: {
+          type: "object",
+          required: ["refreshToken"],
+          properties: {
+            refreshToken: {
+              type: "string",
+              example: "your-refresh-token"
+            }
+          }
+        }
+      }
+    }
+  }
+
+  #swagger.responses[200] = {
+    description: 'Logout successful',
+    content: {
+      'application/json': {
+        schema: {
+          type: 'object',
+          properties: {
+            success: { type: 'boolean', example: true },
+            message: { type: 'string', example: 'Logout successful' },
+            data: { type: 'null', example: null }
+          }
+        }
+      }
+    }
+  }
+
+  #swagger.responses[400] = {
+    description: 'Invalid request body'
+  }
+
+  #swagger.responses[500] = {
+    description: 'Internal server error'
+  }
+
+  #swagger.security = []
+*/
+  try {
+    const input = logoutSchema.parse(req.body);
+
+    await revokeRefreshToken(input.refreshToken);
+
+    return successResponse(res, {
+      message: "Logout successful",
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function createGetCurrentUserController(
+  db: DatabaseClient = prisma
+) {
+  return async function getCurrentUserController(
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ) {
+  /*
+    #swagger.tags = ['Authentication']
+    #swagger.summary = 'Get current authenticated user'
+    #swagger.description = 'Returns the profile of the currently authenticated user.'
+    #swagger.security = [{ bearerAuth: [] }]
+    #swagger.responses[200] = {
+      description: 'Current user retrieved successfully'
+    }
+    #swagger.responses[401] = {
+      description: 'Authentication required or invalid token'
+    }
+    #swagger.responses[404] = {
+      description: 'User not found'
+    }
+  */
+
+  try {
+    const user = await db.user.findUnique({
+      where: { id: req.user!.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        companyId: true,
+        createdAt: true,
+      },
+    });
+
+    if (!user) {
+      throw new ApiError(404, "User not found");
+    }
+
+    return successResponse(res, {
+      message: "Current user retrieved successfully",
+      data: user,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+}
+
+export const getCurrentUserController = createGetCurrentUserController();
+
