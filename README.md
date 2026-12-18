@@ -1,38 +1,100 @@
 # Transport Management API
 
-A multi-tenant backend API for transport and fleet management, built with Bun, TypeScript, Express 5, Prisma, and PostgreSQL.
+A multi-tenant REST API for managing transportation operations, fleet resources, trip schedules, and passenger bookings.
 
-The platform provides company-scoped management of users, drivers, vehicles, trips, and passenger bookings, with authentication, role-based access control, and booking capacity protection.
+Built with **Bun, TypeScript, Express 5, PostgreSQL, Prisma 7, and Redis**, this project demonstrates backend engineering practices for business applications, including tenant-scoped data access, role-based authorization, secure authentication, scheduling conflict prevention, and concurrency-safe booking management.
 
-## Features
+**GitHub:** https://github.com/shahzeb12/transport-management-api
 
-- **Multi-tenant architecture:** Company-scoped data access and tenant isolation.
-- **Authentication & authorization:** JWT authentication and role-based access control.
-- **User management:** User accounts and role management.
-- **Fleet management:** Create, view, search, and update vehicles and drivers.
-- **Trip management:** Manage scheduled trips with assigned drivers and vehicles.
-- **Schedule conflict prevention:** Prevent overlapping trips for the same driver or vehicle.
-- **Booking management:** Passenger bookings with seat-capacity validation.
-- **Concurrency protection:** PostgreSQL transactions and row-level locking to protect booking capacity and trip scheduling.
-- **Redis-backed rate limiting:** Uses Redis to store rate-limit data for login and registration endpoints.
-- **API security:** Request validation, password hashing, security headers, and rate limiting.
-- **API documentation:** Swagger UI and OpenAPI documentation.
-- **Database management:** Prisma schema, migrations, and seed data.
+## Business Problem
 
-## Tech Stack
+Transportation businesses need to coordinate vehicles, drivers, trips, and passenger bookings while maintaining accurate schedules and preventing resource conflicts.
+
+This API provides a centralized backend for those workflows. It supports multiple companies, restricts access according to user roles, validates operational rules, and protects booking capacity when requests occur concurrently.
+
+## Core Features
+
+### Multi-Tenant Architecture
+- Company-scoped data access.
+- Tenant isolation across transport operations.
+- Role-based access control.
+- Support for multiple user roles: `SUPER_ADMIN`, `COMPANY_ADMIN`, `DISPATCHER`, `DRIVER`, and `PASSENGER`.
+
+### Authentication and Security
+- JWT-based access-token authentication.
+- Refresh-token rotation.
+- Hashed refresh-token storage.
+- Refresh-token family tracking and reuse detection.
+- Token-family revocation when reuse is detected.
+- Password hashing.
+- Request validation with Zod.
+- Security headers with Helmet.
+- Redis-backed rate limiting for authentication endpoints.
+
+### Fleet and Driver Management
+- Create, retrieve, search, and update vehicle records.
+- Driver management.
+- Company-scoped fleet resources.
+- Driver and vehicle validation during trip scheduling.
+
+### Trip Scheduling
+- Create and manage scheduled trips.
+- Assign drivers and vehicles to trips.
+- Validate driver and vehicle availability.
+- Prevent overlapping schedules for the same driver or vehicle.
+- Exclude cancelled trips from scheduling conflicts.
+
+### Passenger Booking
+- Passenger booking management.
+- Seat-capacity validation.
+- Duplicate active-booking prevention.
+- Transaction-based booking operations.
+- PostgreSQL row-level locking to protect capacity during concurrent booking requests.
+
+## Engineering Highlights
+
+### Concurrency-Safe Booking
+
+Booking capacity must remain consistent even when multiple passengers attempt to reserve seats at the same time.
+
+The booking workflow uses PostgreSQL transactions and row-level locking to protect trip capacity during concurrent requests.
+
+This helps prevent overbooking and keeps booking operations consistent with the available seat count.
+
+### Scheduling Conflict Prevention
+
+Trip scheduling validates driver and vehicle availability before assigning resources.
+
+The application prevents overlapping trips for the same driver or vehicle and excludes cancelled trips from conflict checks.
+
+### Refresh-Token Rotation and Reuse Detection
+
+The authentication module implements refresh-token rotation with token-family tracking.
+
+- Refresh tokens are generated as random opaque values.
+- Only token hashes are stored in the database.
+- A successful refresh consumes the existing token and creates a replacement.
+- Replacement tokens remain associated with the same token family.
+- Reuse of a revoked token triggers revocation of the remaining active tokens in that family.
+- Expired tokens and inactive user accounts are rejected.
+
+Rotation and replacement operations are performed within a database transaction.
+
+## Technology Stack
 
 | Category | Technologies |
 |---|---|
 | Runtime | Bun |
 | Language | TypeScript |
-| Backend | Express 5 |
+| Backend Framework | Express 5 |
 | Database | PostgreSQL |
 | ORM | Prisma 7 |
-| Cache & Rate Limiting | Redis |
-| Authentication | JWT |
+| Infrastructure / Rate Limiting | Redis |
+| Authentication | JWT, Refresh Tokens |
 | Validation | Zod |
-| Security | Helmet, bcryptjs, express-rate-limit |
-| API Documentation | Swagger, OpenAPI |
+| Security | Helmet, bcryptjs |
+| Rate Limiting | express-rate-limit, rate-limit-redis |
+| API Documentation | Swagger UI, OpenAPI |
 | Testing | Bun Test, Supertest |
 
 ## Project Structure
@@ -42,14 +104,6 @@ transport-management-api/
 ├── prisma/
 │   ├── migrations/
 │   ├── schema/
-│   │   ├── booking.prisma
-│   │   ├── company.prisma
-│   │   ├── driver.prisma
-│   │   ├── enums.prisma
-│   │   ├── schema.prisma
-│   │   ├── trip.prisma
-│   │   ├── user.prisma
-│   │   └── vehicle.prisma
 │   └── seed/
 ├── src/
 │   ├── config/
@@ -73,53 +127,62 @@ transport-management-api/
 └── README.md
 ```
 
-## Prerequisites
+## Getting Started
 
-Make sure the following are installed and available:
+### Prerequisites
+
+Install the following:
 
 - [Bun](https://bun.com/)
 - PostgreSQL
 - Redis
 
-## Getting Started
+### 1. Clone the repository
 
-### 1. Install dependencies
+```bash
+git clone https://github.com/shahzeb12/transport-management-api.git
+cd transport-management-api
+```
+
+### 2. Install dependencies
 
 ```bash
 bun install
 ```
 
-### 2. Configure environment variables
+### 3. Configure environment variables
 
-Create your local environment file from the example:
+Create your local environment file:
 
 ```bash
 cp .env.example .env
 ```
 
-Configure the following variables in `.env`:
+Configure the following variables:
 
 | Variable | Description |
 |---|---|
-| `PORT` | API server port (default: 3000) |
+| `NODE_ENV` | Application environment |
+| `PORT` | API server port |
 | `DATABASE_URL` | PostgreSQL connection string |
-| `JWT_ACCESS_SECRET` | JWT signing secret (minimum 32 characters) |
+| `JWT_ACCESS_SECRET` | JWT signing secret; minimum 32 characters |
+| `REFRESH_TOKEN_EXPIRES_IN_DAYS` | Refresh-token lifetime in days |
 | `REDIS_URL` | Redis connection URL |
 
-Example configuration:
+Example:
 
 ```env
+NODE_ENV=development
 PORT=3000
 DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/transport_db"
-JWT_ACCESS_SECRET="your-random-secret-at-least-32-characters"
+JWT_ACCESS_SECRET="replace-with-a-random-secret-at-least-32-characters"
+REFRESH_TOKEN_EXPIRES_IN_DAYS=7
 REDIS_URL="redis://localhost:6379"
 ```
 
-Replace the example database credentials and JWT secret with your own values. Never commit `.env` or other files containing real credentials.
+Replace example credentials and secrets with your own values. Never commit `.env` or files containing real credentials.
 
-### 3. Set up the database
-
-Apply existing migrations:
+### 4. Apply database migrations
 
 ```bash
 bunx prisma migrate deploy
@@ -131,37 +194,41 @@ Generate the Prisma Client:
 bunx prisma generate
 ```
 
-### 4. Seed the database (optional)
+### 5. Seed the database
 
-Run the seed script:
+The seed operation is optional:
 
 ```bash
 bun prisma/seed.ts
 ```
 
-### 5. Start the development server
+### 6. Start the development server
 
 ```bash
 bun run dev
 ```
 
-The API runs on:
+The API runs at:
 
 ```text
 http://localhost:3000
 ```
 
-The port can be changed using the `PORT` environment variable.
+The port can be changed through the `PORT` environment variable.
 
 ## API Documentation
 
-Swagger UI is available at:
+Swagger UI:
 
 ```text
 http://localhost:3000/api-docs
 ```
 
-The API uses the `/api/v1` prefix.
+API base path:
+
+```text
+/api/v1
+```
 
 ### API Modules
 
@@ -174,44 +241,23 @@ The API uses the `/api/v1` prefix.
 | Trips | `/api/v1/trips` |
 | Bookings | `/api/v1/bookings` |
 
-Refer to Swagger UI for available operations, request schemas, response formats, and authorization requirements.
+### Authentication Endpoints
 
-## Multi-Tenancy and Access Control
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/v1/auth/register` | Register an account |
+| POST | `/api/v1/auth/login` | Authenticate a user |
+| GET | `/api/v1/auth/me` | Retrieve the authenticated user |
+| POST | `/api/v1/auth/refresh` | Rotate a refresh token |
+| POST | `/api/v1/auth/logout` | Revoke a refresh token |
 
-The application uses company-scoped data access to isolate transport operations between companies.
+Refer to Swagger UI for request schemas, response formats, and authorization requirements.
 
-The supported user roles are:
-
-- `SUPER_ADMIN`
-- `COMPANY_ADMIN`
-- `DISPATCHER`
-- `DRIVER`
-- `PASSENGER`
-
-Protected endpoints use authentication and role-based authorization.
-
-## Trip Scheduling and Booking
-
-### Trip Scheduling
-
-- Trips are created with an assigned driver and vehicle.
-- Drivers must belong to the same company and be available.
-- Vehicles must belong to the same company and be active.
-- Scheduling validation prevents overlapping trips for the same driver or vehicle.
-- Cancelled trips do not block future scheduling.
-
-### Booking Capacity
-
-- Bookings are validated against trip and vehicle availability.
-- Pending and confirmed bookings count toward occupied seats.
-- Database transactions and row-level locking protect capacity during concurrent booking requests.
-- Duplicate active bookings by the same passenger for a trip are prevented.
-
-## Database Migrations
+## Database and Migrations
 
 The Prisma schema is organized into multiple files under `prisma/schema/`.
 
-Create and apply a development migration:
+Create a development migration:
 
 ```bash
 bunx prisma migrate dev --name migration_name
@@ -251,17 +297,17 @@ bun run test:integration
 
 Integration tests use a separate `.env.test` configuration and a dedicated test database.
 
-Before running integration tests, configure the test database and apply its migrations:
+Apply migrations to the test database before running integration tests:
 
 ```bash
 NODE_ENV=test bunx prisma migrate deploy
 ```
 
-**Important:** Keep the test database separate from development and production databases. Integration tests should never run against a production database.
+**Important:** Keep the test database separate from development and production databases. Never run integration tests against a production database.
 
-## Production
+## Build
 
-Build the TypeScript application:
+Compile the TypeScript application:
 
 ```bash
 bun run build
@@ -273,7 +319,13 @@ Start the application:
 bun run start
 ```
 
-Ensure PostgreSQL and Redis are available and production environment variables are configured before starting the server.
+Ensure PostgreSQL, Redis, and the required environment variables are configured before starting the application.
+
+## Project Scope
+
+This repository is a backend engineering project demonstrating API architecture, database-driven business workflows, authentication, authorization, and concurrency handling.
+
+Deployment and production hosting are not currently part of the project scope.
 
 ## License
 
