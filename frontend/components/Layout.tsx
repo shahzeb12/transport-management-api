@@ -50,6 +50,9 @@ export function Layout({ children }: Props) {
   const isStaff = isAdmin || user?.role === "DISPATCHER";
   const navItems = [
     ...NAV_ITEMS,
+    ...(user?.role === "PASSENGER"
+      ? [{ path: "/my-ride", label: "My Ride" }]
+      : []),
     ...(isStaff ? STAFF_NAV_ITEMS : []),
     ...(isAdmin ? ADMIN_NAV_ITEMS : []),
   ];

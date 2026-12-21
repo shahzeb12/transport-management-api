@@ -73,10 +73,23 @@ This API provides a centralized backend for those workflows. It supports multipl
 - `GET /api/v1/notifications` lists own notifications with an unread count.
 - Mark one (`PATCH /:id/read`) or all (`PATCH /read-all`) as read.
 
-### Live Vehicle Tracking
+### Live Fleet Tracking
 - Vehicles store their latest GPS coordinates (`currentLat`, `currentLng`, `lastLocationAt`).
 - `PATCH /api/v1/vehicles/:id/location` records a position (company-scoped; admins, dispatchers, drivers).
-- The demo frontend renders vehicles on a Leaflet map with OpenStreetMap tiles (free, no API key) and polls positions every 5 seconds.
+- Trips can carry origin/destination coordinates, so routes are drawn on the map.
+- `GET /api/v1/tracking/fleet` returns one snapshot for staff: vehicles, assigned driver, active trip, passenger/seat counts, remaining distance, ETA, and delay/stale-GPS flags.
+- `GET /api/v1/tracking/stream` pushes the same data over Server-Sent Events; vehicle location updates are broadcast through Redis pub/sub (`fleet:{companyId}`), with a 15-second snapshot refresh and heartbeat.
+- `GET /api/v1/tracking/me` returns a passenger's active ride (vehicle position, destination, ETA, seats).
+- The demo frontend renders vehicles and trip routes on a Leaflet map with OpenStreetMap tiles (free, no API key), consumes the SSE stream (polling fallback), and includes a passenger "My Ride" page.
+
+### Vehicle Movement Simulation
+- Staff can drive a demo vehicle along its active trip route without leaving the browser:
+  - `POST /api/v1/vehicles/:id/simulation` with `{ speedKmh }` (1-120, default 40) starts it.
+  - `PATCH /api/v1/vehicles/:id/simulation` changes the speed while running.
+  - `GET`/`DELETE /api/v1/vehicles/:id/simulation` inspect or stop it.
+- Runs on BullMQ: every 2 seconds a job advances the vehicle toward the destination and re-enqueues itself, stopping on arrival.
+- The trip moves `SCHEDULED → IN_PROGRESS` on the first step and `COMPLETED` on arrival.
+- Each step publishes the same Redis fleet event as a real GPS update, so every connected map marker moves live.
 
 ### Single Sign-On (OIDC)
 - Authorization Code + PKCE flow against any OIDC provider (Keycloak recommended; see `docs/sso-oidc-design.md`).
@@ -103,7 +116,8 @@ Then open `http://localhost:3001`, choose "Sign in with SSO", and sign in as the
 
 ### Demo Frontend
 - React single-page app served by a second Bun server (`bun run frontend`, port 3001) using Bun HTML imports.
-- Pages: Login/Register, Dashboard, Bookings (with `Idempotency-Key`), Trips, Notifications, Profile, GDPR, and admin views (Users, Vehicles, Drivers, Audit Log).
+- Pages: Login/Register, Dashboard, Bookings (with `Idempotency-Key`), Trips (with map/city origin and destination pickers), My Ride, Live Tracking, Notifications, Profile, GDPR, and admin views (Users, Vehicles, Drivers, Audit Log).
+- Bus seat maps (`react-seat-select`, pinned to `1.0.0` because `1.0.2` was published without its build output) for seat selection when booking, trip occupancy in the dispatcher Trips view, and seat display on My Ride. Seat occupancy is shown from booking counts because bookings store a seat count, not individual seat numbers.
 - Dark/light theme toggle, paginated tables, and loading skeletons.
 
 ## Engineering Highlights
@@ -302,6 +316,7 @@ API base path:
 | Trips | `/api/v1/trips` |
 | Bookings | `/api/v1/bookings` |
 | Notifications | `/api/v1/notifications` |
+| Tracking | `/api/v1/tracking` |
 | Audit Logs | `/api/v1/audit-logs` |
 
 ### Authentication Endpoints

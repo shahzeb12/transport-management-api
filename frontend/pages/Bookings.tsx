@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { api, formatApiError } from "../api";
 import { Pagination } from "../components/Pagination";
 import { TableSkeleton } from "../components/TableSkeleton";
+import { BusSeatMap } from "../components/BusSeatMap";
 
 interface Trip {
   id: string;
@@ -10,6 +11,9 @@ interface Trip {
   departureAt: string;
   arrivalAt: string;
   status: string;
+  vehicle?: {
+    capacity: number;
+  };
 }
 
 interface Booking {
@@ -40,16 +44,19 @@ export function BookingsPage() {
 
   // Create form
   const [tripId, setTripId] = useState("");
-  const [seats, setSeats] = useState(1);
+  const [seats, setSeats] = useState(0);
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [creating, setCreating] = useState(false);
+
+  const selectedTrip = trips.find((t) => t.id === tripId);
 
   const fetchData = useCallback(() => {
     setLoading(true);
     Promise.all([
-      api.get<{ data: { data: Booking[]; pagination: any } }>(
-        `/bookings?page=${currentPage}&limit=20`,
-      ),
+      api.get<{
+        data: { data: Booking[]; pagination: any };
+        message?: string;
+      }>(`/bookings?page=${currentPage}&limit=20`),
       api.get<{ data: { trips: Trip[]; pagination: any } }>("/trips"),
     ])
       .then(([bookingsRes, tripsRes]) => {
@@ -115,6 +122,7 @@ export function BookingsPage() {
         );
         setIdempotencyKey("");
         setTripId("");
+        setSeats(0);
         fetchData();
       } else {
         setError(formatApiError(res.data));
@@ -166,34 +174,40 @@ export function BookingsPage() {
           </div>
         ) : (
           <form onSubmit={handleCreate}>
-            <div className="grid-2">
-              <div className="form-group">
-                <label>Trip</label>
-                <select
-                  value={tripId}
-                  onChange={(e) => setTripId(e.target.value)}
-                  required
-                >
-                  <option value="">Select a trip...</option>
-                  {trips.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.origin} → {t.destination} ·{" "}
-                      {new Date(t.departureAt).toLocaleString()}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-group">
-                <label>Seats</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={10}
-                  value={seats}
-                  onChange={(e) => setSeats(Number(e.target.value))}
-                  required
+            <div className="form-group">
+              <label>Trip</label>
+              <select
+                value={tripId}
+                onChange={(e) => {
+                  setTripId(e.target.value);
+                  setSeats(0);
+                }}
+                required
+              >
+                <option value="">Select a trip...</option>
+                {trips.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.origin} → {t.destination} ·{" "}
+                    {new Date(t.departureAt).toLocaleString()}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Seats</label>
+              {selectedTrip ? (
+                <BusSeatMap
+                  key={selectedTrip.id}
+                  capacity={selectedTrip.vehicle?.capacity ?? 30}
+                  interactive
+                  maxSelectable={10}
+                  onSelectionChange={(ids) => setSeats(ids.length)}
                 />
-              </div>
+              ) : (
+                <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
+                  Select a trip to choose seats.
+                </p>
+              )}
             </div>
             <div className="form-group">
               <label>
@@ -209,7 +223,7 @@ export function BookingsPage() {
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={creating || !tripId}
+              disabled={creating || !tripId || seats < 1}
             >
               {creating ? "Creating..." : "Create Booking"}
             </button>

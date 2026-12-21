@@ -15,6 +15,7 @@ import { DriversPage } from "./pages/Drivers";
 import { ProfilePage } from "./pages/Profile";
 import { NotificationsPage } from "./pages/Notifications";
 import { TrackingPage } from "./pages/Tracking";
+import { MyRidePage } from "./pages/MyRide";
 import { SsoCallbackPage } from "./pages/SsoCallback";
 
 // Simple hash-based router
@@ -126,6 +127,9 @@ function App() {
   switch (route) {
     case "/bookings":
       page = <BookingsPage />;
+      break;
+    case "/my-ride":
+      page = <MyRidePage />;
       break;
     case "/gdpr":
       page = <GdprPage />;

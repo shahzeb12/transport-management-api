@@ -8,8 +8,39 @@ import {
   getVehicleByIdController,
   updateVehicleLocationController,
 } from "./vehicle.controller";
+import {
+  getSimulationController,
+  startSimulationController,
+  stopSimulationController,
+  updateSimulationController,
+} from "../simulation/simulation.controller";
 
 const router = Router();
+
+router.get(
+  "/:id/simulation",
+  authenticate,
+  authorize("COMPANY_ADMIN", "DISPATCHER"),
+  getSimulationController
+);
+router.post(
+  "/:id/simulation",
+  authenticate,
+  authorize("COMPANY_ADMIN", "DISPATCHER"),
+  startSimulationController
+);
+router.patch(
+  "/:id/simulation",
+  authenticate,
+  authorize("COMPANY_ADMIN", "DISPATCHER"),
+  updateSimulationController
+);
+router.delete(
+  "/:id/simulation",
+  authenticate,
+  authorize("COMPANY_ADMIN", "DISPATCHER"),
+  stopSimulationController
+);
 
 router.get("/", authenticate, authorize("COMPANY_ADMIN", "DISPATCHER"), getVehiclesController);
 router.get(

@@ -16,6 +16,7 @@ import driverRoutes from "./modules/drivers/driver.routes";
 import tripRoutes from "./modules/trips/trip.routes";
 import auditLogRoutes from "./modules/audit/audit.routes";
 import notificationRoutes from "./modules/notifications/notification.routes";
+import trackingRoutes from "./modules/tracking/tracking.routes";
 
 const app = express();
 
@@ -44,6 +45,7 @@ app.use("/api/v1/drivers", driverRoutes);
 app.use("/api/v1/trips", tripRoutes);
 app.use("/api/v1/audit-logs", auditLogRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
+app.use("/api/v1/tracking", trackingRoutes);
 
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 

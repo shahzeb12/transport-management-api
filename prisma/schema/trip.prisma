@@ -5,6 +5,10 @@ model Trip {
   vehicleId   String
   origin      String
   destination String
+  originLat   Float?
+  originLng   Float?
+  destinationLat Float?
+  destinationLng Float?
   departureAt DateTime
   arrivalAt   DateTime
   status      TripStatus @default(SCHEDULED)

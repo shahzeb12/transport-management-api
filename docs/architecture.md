@@ -123,6 +123,7 @@ Global middleware is registered in this order:
 | `/api/v1/drivers` | Driver Management |
 | `/api/v1/trips` | Trip Scheduling |
 | `/api/v1/bookings` | Passenger Bookings |
+| `/api/v1/tracking` | Fleet Tracking |
 | `/health` | Health Check |
 | `/api-docs` | Swagger UI / OpenAPI Documentation |
 
@@ -363,6 +364,63 @@ Responsibilities:
 
 ---
 
+### 4.9 Fleet Tracking Module
+
+Location:
+
+`src/modules/tracking/`
+
+Responsibilities:
+
+- Company-scoped fleet snapshot combining vehicles, active trips, drivers, and bookings
+- Route context from trip origin/destination coordinates
+- Computed intelligence: remaining distance (haversine), ETA, delay detection, stale GPS, seat utilization
+- Passenger active-ride lookup
+- Server-Sent Events (SSE) stream for staff dashboards
+
+Endpoints:
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/tracking/fleet` | COMPANY_ADMIN, DISPATCHER | Fleet snapshot |
+| GET | `/api/v1/tracking/stream` | COMPANY_ADMIN, DISPATCHER | SSE stream |
+| GET | `/api/v1/tracking/me` | Any authenticated user | Passenger's active ride |
+
+Live updates:
+
+1. `PATCH /api/v1/vehicles/:id/location` updates the vehicle position.
+2. The vehicle service publishes a `vehicle:location` event to the Redis channel `fleet:{companyId}`.
+3. Each API instance subscribes with a dedicated Redis connection and forwards events to connected SSE clients.
+4. The stream also sends a fresh snapshot on connect and every 15 seconds, plus a heartbeat comment every 25 seconds.
+5. Subscriptions are released when the client disconnects, and the subscriber connection is closed during graceful shutdown.
+
+Geo utilities in `src/utils/geo.ts` provide haversine distance, ETA estimation, staleness checks, coordinate normalization, and stepwise movement toward a destination.
+
+### 4.10 Vehicle Simulation Module
+
+Location:
+
+`src/modules/simulation/`
+
+Purpose: demo live tracking by driving a vehicle along its active trip route.
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| POST | `/api/v1/vehicles/:id/simulation` | COMPANY_ADMIN, DISPATCHER | Start (body: `speedKmh`, 1-120, default 40) |
+| GET | `/api/v1/vehicles/:id/simulation` | COMPANY_ADMIN, DISPATCHER | Read state |
+| PATCH | `/api/v1/vehicles/:id/simulation` | COMPANY_ADMIN, DISPATCHER | Change speed |
+| DELETE | `/api/v1/vehicles/:id/simulation` | COMPANY_ADMIN, DISPATCHER | Stop |
+
+Execution flow:
+
+1. Simulation state (`vehicleId`, `tripId`, `speedKmh`, `runId`, `active`) is stored in Redis with a 24-hour TTL.
+2. Starting enqueues an `advance` job on the `vehicle-simulation` BullMQ queue.
+3. The worker moves the vehicle `speedKmh × 2s` along the straight line toward the destination, updates the vehicle and trip in a transaction, publishes the fleet event, and re-enqueues itself with a 2-second delay.
+4. `SCHEDULED` trips become `IN_PROGRESS` on the first step; arrival pins the vehicle to the destination, marks the trip `COMPLETED`, and clears the state.
+5. The `runId` guards against a stopped run's delayed job continuing after a restart, and a stopped run's pending job exits without moving the vehicle.
+
+---
+
 ## 5. Authentication and Security Architecture
 
 Security is implemented through shared middleware, authentication services, and 
@@ -455,7 +513,7 @@ Actual permissions are defined by the route-level authorization middleware.
 
 ### 5.5 Redis-Backed Rate Limiting
 
-Redis is used as the backing store for authentication rate limiting.
+Redis is used as the backing store for authentication rate limiting and for fleet event fan-out (pub/sub).
 
 | Endpoint | Limit | Window |
 |---|---:|---|
@@ -769,6 +827,9 @@ infrastructure.
 Its key engineering areas include:
 
 - Multi-tenant backend design
+- Real-time fleet tracking over SSE with Redis pub/sub fan-out
+- ETA, delay, stale-GPS, and seat-utilization intelligence
+- Passenger live-ride view
 - JWT authentication and refresh-token rotation
 - Refresh-token reuse detection
 - Role-based authorization

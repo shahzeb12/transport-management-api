@@ -1,6 +1,7 @@
 import { prisma } from "../../config/database";
 import type { PrismaClient } from "../../../generated/prisma/client";
 import { ApiError } from "../../utils/api-error";
+import { publishFleetEvent } from "../tracking/tracking.events";
 import type {
   CreateVehicleInput,
   GetVehiclesQuery,
@@ -203,14 +204,29 @@ export async function updateVehicleLocation(
     throw new ApiError(404, "Vehicle not found");
   }
 
-  return db.vehicle.update({
+  const lastLocationAt = new Date();
+
+  const updatedVehicle = await db.vehicle.update({
     where: { id: vehicleId },
     data: {
       currentLat: input.lat,
       currentLng: input.lng,
-      lastLocationAt: new Date(),
+      lastLocationAt,
     },
   });
+
+  void publishFleetEvent(currentUser.companyId, {
+    type: "vehicle:location",
+    vehicleId: updatedVehicle.id,
+    registrationNo: updatedVehicle.registrationNo,
+    lat: input.lat,
+    lng: input.lng,
+    at: lastLocationAt.toISOString(),
+  }).catch((error) => {
+    console.error("Failed to publish fleet location event:", error);
+  });
+
+  return updatedVehicle;
 }
 
 export async function getVehicleById(
